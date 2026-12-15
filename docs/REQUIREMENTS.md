@@ -13,6 +13,7 @@
 | R9 | Authenticated condition changes from same address, prospective | - | - | PENDING |
 | R10 | Dashboard: Karthik / one family / Anand | - | - | PENDING |
 | R11 | Live URL + GitHub URL; keys only via faculty form | - | - | PENDING |
+| R13 | Broker port, FakeBroker with fault injection, Alpaca paper adapter (read-only by default), read-only check script | `broker.py`, `fake_broker.py`, `alpaca_paper.py`, `scripts/check_paper_readonly.py` | `test_fake_broker.py`, `test_alpaca_adapter.py` | DONE-VERIFIED vs fake; live Alpaca PENDING |
 | R12 | Missed session reported truthfully, no backfill | `sessions.py` | `test_sessions.py` | DONE-VERIFIED (local) |
 
 ## Deviations and assumptions

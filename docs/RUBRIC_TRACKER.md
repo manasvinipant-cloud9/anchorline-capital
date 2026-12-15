@@ -6,7 +6,7 @@ Last updated: 15 Dec 2026, after Phase A step 1.
 | # | Criterion | Code path | Test | Status |
 |---|---|---|---|---|
 | A | Autonomy and uptime | worker, leases (not built) | - | PENDING |
-| B | Rule compliance | `config.py` paper guard, `calendar_xnys.py` deadline math; risk engine not built | `test_config_guard.py`, `test_calendar.py` | PARTIAL: guard + deadlines DONE-VERIFIED (local tests); risk gate PENDING |
+| B | Rule compliance | `config.py` paper guard, `calendar_xnys.py` deadline math; `broker.py`/`fake_broker.py` fault-injectable broker; risk engine not built | `test_config_guard.py`, `test_calendar.py` | PARTIAL: guard + deadlines DONE-VERIFIED (local tests); risk gate PENDING |
 | C | Trade evidence and reasons | - | - | PENDING |
 | D | Trade count and judgment | - | - | PENDING |
 | E | Source selection and learning | - | - | PENDING |
