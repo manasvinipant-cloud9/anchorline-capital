@@ -47,3 +47,8 @@ def test_missing_key_refuses_and_repr_hides_key(monkeypatch):
     with pytest.raises(ExtractorError):
         GeminiExtractor()
     assert "KEY123" not in repr(GeminiExtractor("KEY123", transport=tr()))
+
+
+def test_error_status_is_rejected_even_if_body_looks_like_success():
+    with pytest.raises(ExtractorError, match="http_500"):
+        GeminiExtractor("K", transport=tr(status=500, resp={"output_text": '{"claim":"x"}'})).extract("s", "u")
