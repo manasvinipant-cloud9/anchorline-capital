@@ -11,6 +11,7 @@ from typing import Callable, List, Optional, Tuple
 from . import calendar_xnys as cal
 from .broker import BrokerError
 from .lifecycle import TradeManager, _dt
+from .news_store import NewsRepo
 from .pilot import PILOT_END
 from .risk import Quote
 from .store import TERMINAL_ORDER
@@ -47,6 +48,8 @@ class ExitManager:
                 return "deadline"
             if today == PILOT_END:
                 return "pilot_end"
+        if NewsRepo(self.store).exit_request(t["id"]):
+            return "thesis_invalidated"
         p = self.tm.risk.policy
         if p.stop_loss_pct > 0 and pos.current_price <= pos.avg_entry_price * (1 - p.stop_loss_pct / 100):
             return "stop_loss"

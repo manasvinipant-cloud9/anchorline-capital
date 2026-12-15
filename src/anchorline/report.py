@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 
 from . import calendar_xnys as cal
 from .pilot import MISSED_SESSIONS, PILOT_END, PILOT_START
+from .news_store import NewsRepo
 from .store import Store
 
 D = Decimal
@@ -67,13 +68,37 @@ def _trade_facts(store: Store, t: dict) -> dict:
             "sell_avg": (sv / sq) if sq else None, "buy_qty": bq, "pnl": D(t["realized_pnl"]) if t["realized_pnl"] else None}
 
 
+def reason_lines(store: Store, trade_id: int, event_ref: str) -> List[str]:
+    sig = NewsRepo(store).signal_for_trade(trade_id)
+    out = ["    News/evidence: %s" % event_ref]
+    if sig:
+        out += ["    Why: %s" % sig["claim"], "    Evidence quote: \"%s\"" % sig["evidence_excerpt"],
+                "    Thesis: %s" % sig["thesis"], "    Counter-thesis: %s" % sig["counter_thesis"],
+                "    Score: %s (threshold %s, %s)" % (sig["score"], sig["threshold"], sig["scoring_version"])]
+    else:
+        out.append("    (No structured reason is recorded for this trade.)")
+    return out
+
+
+def funnel_lines(f: Dict[str, Any]) -> List[str]:
+    L = ["CANDIDATE FUNNEL (since the last report)",
+         "  News items seen: %d; accepted after intake checks: %d" % (f["ingested"], f["accepted"])]
+    if f["intake_rejections"]:
+        L.append("  Rejected at intake: " + ", ".join("%s x%d" % kv for kv in sorted(f["intake_rejections"].items())))
+    L.append("  Events scored: %d; above threshold: %d; entered: %d" % (f["signals"], f["candidates"], f["entered"]))
+    if f["signal_rejections"]:
+        L.append("  Rejected after scoring: " + ", ".join("%s x%d" % kv for kv in sorted(f["signal_rejections"].items())))
+    if f["ingested"] == 0:
+        L.append("  No news arrived (or no news source is connected), so there was nothing to evaluate.")
+    return L
+
+
 def quiet_reason(entries_enabled: bool, paused: bool) -> str:
     if not entries_enabled:
         return "New entries are switched off (stop-ship setting), so no purchases can be made yet."
     if paused:
         return "New buys are paused by policy."
-    return ("No candidate passed all evidence and risk checks. The candidate log is not yet available in this "
-            "version of the report, so the individual rejection reasons are not listed.")
+    return "No candidate passed every evidence and risk check; see the candidate funnel above for what was rejected and why."
 
 
 def build_report(store: Store, session_date: date, now: datetime, entries_enabled: bool, paused: bool = False,
@@ -141,7 +166,7 @@ def build_report(store: Store, session_date: date, now: datetime, entries_enable
         t = x["t"]
         A("  BOUGHT %s x%s @ avg %s on %s" % (t["symbol"], qs(x["buy_qty"]), money(x["avg_cost"]),
                                              fdt(_dt(t["entry_time"]))))
-        A("    News/evidence: %s" % t["event_ref"])
+        L.extend(reason_lines(store, t["id"], t["event_ref"]))
     for x in closed:
         t = x["t"]
         A("  CLOSED %s: realized %s (exit reason: %s) at %s" % (t["symbol"], smoney(x["pnl"]), t["close_reason"],
@@ -159,7 +184,7 @@ def build_report(store: Store, session_date: date, now: datetime, entries_enable
         A("  %s x%s, avg cost %s, %s; entered %s; must be sold by close of %s" % (
             t["symbol"], qs(x["held"]), money(x["avg_cost"]) if x["avg_cost"] else "n/a", val,
             t["entry_session"], t["deadline_session"]))
-        A("    News/evidence: %s" % t["event_ref"])
+        L.extend(reason_lines(store, t["id"], t["event_ref"]))
     A("")
 
     A("EARLIER TRADE OUTCOMES (all closed trades)")
@@ -168,6 +193,9 @@ def build_report(store: Store, session_date: date, now: datetime, entries_enable
     for x in done:
         t = x["t"]
         A("  %s: %s, closed %s (%s)" % (t["symbol"], smoney(x["pnl"]), t["closed_at"][:10], t["close_reason"]))
+    A("")
+
+    L.extend(funnel_lines(NewsRepo(store).funnel(since)))
     A("")
 
     A("PLANNED (NOT YET EXECUTED - these are plans, not completed actions)")

@@ -1,8 +1,8 @@
 # Test results
 
-## 15 Dec 2026, Phase A steps 1-6
+## 15 Dec 2026, Phase A steps 1-7
 Command: `.venv/bin/pytest -q`
-Result: 194 passed, 0 failed (Python 3.9.6, local, fixed clocks, no network).
+Result: 270 passed, 0 failed (Python 3.9.6, local, fixed clocks, no network).
 Also run: `scripts/check_paper_readonly.py` with no keys -> REFUSED (exit 2), as intended.
 
 Known gaps: no policy-email application, acknowledgements, news or dashboard code yet; the SMTP/IMAP adapter (`ImapSmtpMailbox`) has never touched a real mailbox (PENDING); `Authentication-Results` parsing is tested only on hand-written headers in Gmail's format, not on real provider output. AlpacaPaper is tested only against a fake transport; no live paper call has been made, so field names are PENDING verification. Alpaca market-data quotes not built (exits fall back to last price).
@@ -21,8 +21,16 @@ Known gaps: no policy-email application, acknowledgements, news or dashboard cod
 | Real compliance bug (found by smoke-running the worker): the report schedule included 14 Dec, the missed session, so a restart would have sent a backdated report | `report_due_times()` excludes `MISSED_SESSIONS` | pass (`test_no_report_is_ever_scheduled_for_the_missed_session`) |
 | Late catch-up report would not say it was late | Report now carries a "being sent late" note | pass |
 | Test expected a sell fill at the limit price; fake fills at market (price improvement) | Expectation corrected to 0 P&L | pass |
+| Step 7 mutation check: disabling the verbatim-evidence check, the URL probe, the score threshold or the private-IP block each makes the suite fail | n/a (guards confirmed load-bearing) | pass |
 
 ## Local process check (manual, 15 Dec 2026, BROKER_MODE=fake, SQLite)
 - Started `python -m anchorline.worker` and `uvicorn anchorline.web:app_factory`: `/healthz` 200, `/readyz` 200, `/api/status` showed lease epoch 1, a fresh snapshot, the persisted `cycle` job, and 14 Dec as missed.
 - `kill -9` on the worker, started a new one: it took over after lease expiry (epoch 2), audit shows `leader_elected` + `recovery_reconciled` for both.
 - Caveat: fake mode uses an in-memory broker, so this proves process/lease/schedule behaviour only, not Alpaca connectivity.
+
+
+## Step 7 notes
+- Tests use saved fixtures and a `FakeExtractor`. No real LLM call, news feed, DNS lookup or HTTP fetch has been made. All of those are PENDING.
+- `SafeFetcher` re-resolves DNS at connect time, so a DNS-rebinding race is not fully closed (documented in `ssrf.py`).
+- Scoring weights are untuned hypotheses; 0.70 is the default threshold and is not lowered to reach a trade count.
+- Not yet wired into `worker.main()`: no news source or LLM provider has been chosen, and wiring a fake would look like a working feed. Until then `/api/status` and the report say no news arrived.

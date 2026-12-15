@@ -9,6 +9,8 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
+from .news_store import SCHEMA as NEWS_SCHEMA
+
 ACTIVE_STATES = ("entry_pending", "open", "exit_pending", "unknown")
 TERMINAL_ORDER = ("filled", "canceled", "rejected", "expired", "failed")
 
@@ -101,6 +103,7 @@ class Store:
         self.conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=10)
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
+        self.conn.executescript(NEWS_SCHEMA)
 
     # ---- helpers ----------------------------------------------------------
     def _q(self, sql: str, args: Sequence = ()) -> List[Dict[str, Any]]:
