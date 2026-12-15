@@ -183,11 +183,14 @@ def main() -> None:  # pragma: no cover - local entrypoint
     clock = SystemClock()
     if mode == "alpaca":
         from .alpaca_paper import AlpacaPaper
+        from .alpaca_data import AlpacaMarketData
         broker = AlpacaPaper(load_settings(require_keys=True), read_only=False)
-        quotes = lambda sym: None  # noqa: E731  PENDING: Alpaca market-data quotes (step 7); exits fall back to last price
+        md = AlpacaMarketData(load_settings(require_keys=True))
+        quotes = md.quote  # IEX-feed quotes; None => exits fall back to last price, entries wait
     else:
         from .fake_broker import FakeBroker
         broker = FakeBroker(clock=clock)
+        md = None
         quotes = lambda sym: None  # noqa: E731
         print("*** BROKER_MODE=fake: in-memory pretend broker. NOT connected to Alpaca. ***")
     path = settings.database_url.replace("sqlite:///", "")
@@ -246,12 +249,19 @@ def main() -> None:  # pragma: no cover - local entrypoint
             raise SystemExit("NEWS_ENABLED needs ANTHROPIC_API_KEY in the host environment. Not started.")
         fetcher = SafeFetcher(make_urllib_transport(ua), allowed_domains=("sec.gov",))
         watch = load_watchlist(fetcher, env.get("EDGAR_WATCHLIST", "AAPL,MSFT,NVDA,AMZN,GOOGL,META,TSLA,JPM").split(","))
+        if md is not None:  # only tradable, active US equities stay on the watchlist
+            watch = {k: v for k, v in watch.items() if md.asset_tradable(k)}
         source = EdgarSource(fetcher, clock, watch)
-        engine = SignalEngine(store, clock, AnthropicExtractor(), lambda sym: None, ledger=CostLedger(store, clock),
-                              prices=PriceTable.from_env(dict(env)))  # market context PENDING: no entries possible yet
+        engine = SignalEngine(store, clock, AnthropicExtractor(), md.context if md else (lambda sym: None),
+                              ledger=CostLedger(store, clock), prices=PriceTable.from_env(dict(env)))
+        if md is not None:
+            from .alpaca_data import day_start_equity
+            from .pipeline import EntryEngine
+            entry = EntryEngine(store, clock, tm, risk, quotes, fetcher, day_start_equity(store, clock))
+            jobs.append(IntervalJob("entries", 60, lambda: "entries=%d" % len(entry.enter_best())))
         jobs.append(IntervalJob("news_poll", 300, make_news_poll(store, clock, source)))
         jobs.append(IntervalJob("signals", 120, make_signal_job(engine)))
-        print("news path ON: EDGAR 8-K for %s; signals evaluated, NO ENTRIES (market data PENDING)" % ",".join(sorted(watch)))
+        print("news path ON: EDGAR 8-K for %s; entries job %s (and only if entries_enabled=true)" % (",".join(sorted(watch)), "ON" if md else "OFF (fake broker)"))
     stop = threading.Event()
     print("worker %s started; db=%s entries_enabled=%s" % (holder, path, settings.entries_enabled))
     try:

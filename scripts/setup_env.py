@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Create a local .env (git-ignored, mode 600) by prompting with hidden input. Nothing is echoed or printed.
+Existing values are kept unless you type a new one. Run:  .venv/bin/python scripts/setup_env.py"""
+import getpass
+import os
+import pathlib
+
+PATH = pathlib.Path(__file__).parent.parent / ".env"
+FIELDS = [  # (name, secret?, default)
+    ("ALPACA_KEY_ID", True, ""), ("ALPACA_SECRET_KEY", True, ""),
+    ("ALPACA_BASE_URL", False, "https://paper-api.alpaca.markets"), ("ALPACA_PAPER", False, "true"),
+    ("DATABASE_URL", False, "sqlite:///./local.db"), ("ENTRIES_ENABLED", False, "false"),
+]
+cur = {}
+if PATH.exists():
+    for line in PATH.read_text().splitlines():
+        if "=" in line and not line.startswith("#"):
+            k, v = line.split("=", 1)
+            cur[k] = v
+for name, secret, default in FIELDS:
+    have = cur.get(name) or default
+    prompt = "%s %s: " % (name, "(hidden; Enter keeps existing)" if secret and cur.get(name) else "(hidden)" if secret else "[%s]" % have)
+    val = (getpass.getpass(prompt) if secret else input(prompt)).strip()
+    cur[name] = val or have
+fd = os.open(str(PATH), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+with os.fdopen(fd, "w") as f:
+    f.write("# Local only. Git-ignored. Never share.\n" + "".join("%s=%s\n" % kv for kv in cur.items()))
+os.chmod(str(PATH), 0o600)
+print("Saved %s (mode 600). Stored: %s" % (PATH.name, ", ".join(k + (" (set)" if cur[k] else " (EMPTY)") for k in cur)))

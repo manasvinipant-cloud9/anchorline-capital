@@ -5,7 +5,7 @@ Every claim below is either backed by a command you can re-run or is marked PEND
 ## Verified locally (re-run to confirm)
 | Claim | Evidence |
 |---|---|
-| 411 automated tests pass (Python 3.9.6, fakes only) | `.venv/bin/pytest -q` |
+| 419 automated tests pass (Python 3.9.6, fakes only) | `.venv/bin/pytest -q` |
 | No secret-looking value in the working tree or any commit | `.venv/bin/python scripts/secret_scan.py` (0 findings; the scanner masks values) |
 | Clean install works and the web process starts from the Procfile command | `pip install .` in a fresh venv; `/healthz` 200, `/karthik` without credentials 303, `/docs` 404 |
 | Worker survives `kill -9` and a new worker takes over (lease epoch 1 -> 2, schedule persisted, reconcile first) | Manual run recorded in `docs/TEST_RESULTS.md` (fake broker: proves lease/schedule logic, not Alpaca) |
@@ -13,12 +13,19 @@ Every claim below is either backed by a command you can re-run or is marked PEND
 | Key guards are load-bearing | Mutation checks: breaking each of the following makes tests fail: evidence-verbatim check, link probe, score threshold, private-IP block, family isolation, role check, HTML escaping, stale warning, login rate limit, cookie expiry, immutable-email refusal, no-op dedupe, atomic policy apply, operator-only entries switch, learning replay guard, neutral-until-3, pending-order revalidation, unknown-cost-as-zero, flat-claim logic, entry cancel at pilot end, header sanitising, recipient validation |
 | Bugs found and fixed by testing | Listed in `docs/TEST_RESULTS.md` (e.g. stale-fill cancel bug, non-leader intent persisted, backdated report for the missed day, `8E+1` quantity, parser gaps, double-escaped labels) |
 
+## Observed live on 15 Dec 2026 (read-only, user's own paper keys; no order placed)
+| Claim | Evidence |
+|---|---|
+| Paper endpoint, key format and guard work | `scripts/check_paper_readonly.py`: account ACTIVE, equity 100000, cash 100000, 0 positions, 0 open orders, broker clock 08:43 ET, market closed |
+| Market-data fields match the adapter | Snapshot/latest-quote/asset responses for AAPL: `latestQuote.ap/bp/t`, `latestTrade.p`, `prevDailyBar.c/v/vw`, assets `status/tradable/class` (feed=iex) |
+| IEX quotes are often unusable pre-open | Same run: MSFT/GOOGL/JPM quotes stamped 21:00 UTC (stale) with 9-10% spreads; NVDA/META/TSLA no valid quote. The risk engine's quote-age/spread limits therefore refuse those entries. During the session this should improve, but it is NOT verified, and the consolidated (SIP) feed may need a paid plan |
+
 ## PENDING (needs something I do not have or must not do)
 | Item | Why pending |
 |---|---|
 | Deployment, live dashboard URL, outside-device check | No host chosen; nothing deployed |
 | GitHub repository URL | No remote exists; nothing pushed |
-| Alpaca paper connectivity | No keys used. Paper host, `PK` key prefix and API field names are **unverified against Alpaca's docs**; the read-only script refuses to run without keys |
+| Alpaca order placement and fills | Read-only connectivity is now VERIFIED (below). No order has ever been placed with the real adapter: submit/cancel/fill field handling is verified only against FakeBroker and recorded Alpaca-shaped fixtures |
 | Real news source and LLM provider | Chosen: SEC EDGAR 8-K filings (free, official, stable URLs) and Claude (`claude-opus-5-5`, low effort) via the official SDK. **Neither has been called live.** EDGAR field names and `company_tickers.json` layout are from memory (the SEC pages do not list them); the SDK call was checked only for signature (`output_config` accepted by anthropic 0.125.0) and against a fake client |
 | Entries from news | `EntryEngine` is not wired into the worker and no market-data adapter exists, so the news path logs signals but cannot enter. 8-Ks are issuer disclosures, not independent news; one filing per event limits corroboration |
 | Real mailbox: send, receive, provider `Authentication-Results` format and `authserv-id` | No mailbox; header parsing tested on hand-written Gmail-style headers only |

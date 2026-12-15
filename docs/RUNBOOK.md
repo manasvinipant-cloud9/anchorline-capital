@@ -30,7 +30,8 @@ BROKER_MODE=fake .venv/bin/python -m anchorline.worker                          
 - [ ] Read-only broker check with the real paper keys passes (`scripts/check_paper_readonly.py`): paper host, account identity, starting state. Verify the paper host, `PK` key prefix and API field names against Alpaca's docs first.
 - [ ] Worker and web run on a host with **durable storage**; kill the worker and confirm it resumes (lease takeover, persisted schedule, reconcile first).
 - [ ] News path tried once with real credentials on non-trading data: confirm EDGAR field names (`accessionNumber`, `form`, `acceptanceDateTime`, `primaryDocument`, `items`) and `company_tickers.json` layout match what `edgar.py` expects (UNVERIFIED), and that one filing becomes a logged signal with a working link.
-- [ ] Market-data adapter (Alpaca quotes + market context) built. Until then the news path logs signals but cannot enter (`no_market_data_gave_up`), and `EntryEngine` is not wired into the worker.
+- [x] Market-data adapter built and checked read-only against Alpaca (IEX feed; thin/stale quotes cause no-entry by design). In `BROKER_MODE=alpaca` the worker runs an `entries` job, which still does nothing unless `ENTRIES_ENABLED=true`.
+- [ ] One supervised first order: with entries enabled and a real candidate, watch the first paper order, fill and exit end to end before leaving it unattended.
 - [ ] Mailbox: `MAIL_TRUSTED_AUTHSERV_ID` set from a real received message; a test email round trip to the TEST recipient works; a forged test email is quarantined.
 - [ ] Dashboard URL opens from a different device and network; wrong-role access is denied.
 - [ ] Only then switch to the faculty recipient (`MAIL_ALLOW_FACULTY=true`) and enable entries. Never send test mail to faculty.
