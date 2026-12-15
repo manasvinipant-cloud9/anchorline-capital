@@ -1,0 +1,19 @@
+# Rubric tracker
+
+Weights are planning assumptions, not faculty numbers. Statuses: DONE-VERIFIED / DONE-UNVERIFIED / PENDING / BLOCKED.
+Last updated: 15 Dec 2026, after Phase A step 1.
+
+| # | Criterion | Code path | Test | Status |
+|---|---|---|---|---|
+| A | Autonomy and uptime | worker, leases (not built) | - | PENDING |
+| B | Rule compliance | `config.py` paper guard, `calendar_xnys.py` deadline math; risk engine not built | `test_config_guard.py`, `test_calendar.py` | PARTIAL: guard + deadlines DONE-VERIFIED (local tests); risk gate PENDING |
+| C | Trade evidence and reasons | - | - | PENDING |
+| D | Trade count and judgment | - | - | PENDING |
+| E | Source selection and learning | - | - | PENDING |
+| F | Adaptation to emailed changes | - | - | PENDING |
+| G | Daily pre-open report | `calendar_xnys.report_time` (09:00 ET = 19:30 IST) only | `test_calendar.py` | PENDING |
+| H | Dashboard (3 roles) | - | - | PENDING |
+| I | Submission integrity | - | - | PENDING (no GitHub remote, no host) |
+| J | Portfolio performance | outcome, not controllable | - | n/a |
+
+Honesty gate: 14 Dec recorded as missed ("system not yet deployed") in `pilot.py`, surfaced by `sessions.py`. Nothing backfilled.

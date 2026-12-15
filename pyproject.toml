@@ -1,0 +1,9 @@
+[project]
+name = "anchorline"
+version = "0.1.0"
+description = "Anchorline Capital news-driven paper-trading pilot (Alpaca PAPER only)"
+requires-python = ">=3.9"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
