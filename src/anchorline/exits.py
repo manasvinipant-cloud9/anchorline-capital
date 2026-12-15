@@ -152,6 +152,7 @@ class ExitManager:
             self.store.audit(now, "exit_quote_fallback", tid, price=bid)
         limit = max((bid * (1 - D(str(self.ladder[stage])) / 100)).quantize(D("0.01"), rounding=ROUND_DOWN), D("0.01"))
 
+        tm.require_leader("plan an exit")
         cid = "t%d-x%d" % (tid, len(exits) + 1)
         full = qty == pos.qty and reason != "over_cap"
         self.store.insert_order(client_order_id=cid, trade_id=tid, purpose="exit", symbol=sym, side="sell",

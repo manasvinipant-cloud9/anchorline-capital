@@ -9,6 +9,7 @@
 | R5 | Each entry has a news event, written reason, accessible link | - | - | PENDING |
 | R14 | Order lifecycle: intent persisted first, timeout => lookup not resubmit, fills idempotent, unknown positions quarantined, immutable audit | `store.py`, `lifecycle.py` | `test_lifecycle.py` | DONE-VERIFIED vs FakeBroker; SQLite only (Neon swap PENDING) |
 | R15 | Exit scheduler: 60-min liquidation on deadline/18 Dec, escalation ladder, overdue + halt breach logging, over-cap rebalance, stop/profit | `exits.py` | `test_exits.py` | DONE-VERIFIED vs FakeBroker; not yet driven by a worker loop |
+| R16 | Always-on worker: DB lease with fencing epoch, persisted schedule, restart recovery reconciles broker first, health/readiness, read-only web | `worker.py`, `web.py`, `store.py` (lease, job_state, snapshot) | `test_worker.py`, `test_web.py` + manual local run | DONE-VERIFIED locally (fake broker, SQLite); deployment, Postgres lease semantics, backups PENDING |
 | R6 | >= 20 completed trades target; never lower threshold to reach it | - | - | PENDING |
 | R7 | Learn source weights after closed trades | - | - | PENDING |
 | R8 | Daily pre-open report to squad_1@pg27.mesaschool.co at 19:30 IST | `report_time` only | `test_calendar.py` | PENDING |

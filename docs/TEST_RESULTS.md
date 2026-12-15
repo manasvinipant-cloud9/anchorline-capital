@@ -1,11 +1,11 @@
 # Test results
 
-## 15 Dec 2026, Phase A steps 1-4
+## 15 Dec 2026, Phase A steps 1-5
 Command: `.venv/bin/pytest -q`
-Result: 130 passed, 0 failed (Python 3.9.6, local, fixed clocks, no network).
+Result: 149 passed, 0 failed (Python 3.9.6, local, fixed clocks, no network).
 Also run: `scripts/check_paper_readonly.py` with no keys -> REFUSED (exit 2), as intended.
 
-Known gaps: no worker, scheduler loop, email, news or dashboard tests yet (not built). AlpacaPaper is tested only against a fake transport; no live paper call has been made, so field names are PENDING verification.
+Known gaps: no email, news, report or dashboard code yet. AlpacaPaper is tested only against a fake transport; no live paper call has been made, so field names are PENDING verification. Alpaca market-data quotes not built (exits fall back to last price).
 
 ## Red-team log
 | Defect | Fix | Retest |
@@ -16,3 +16,9 @@ Known gaps: no worker, scheduler loop, email, news or dashboard tests yet (not b
 | Real bug: `reconcile` handled a terminal (filled) entry order before recording its fills, so a filled trade was marked canceled ("entry_not_filled") | Terminal handling now runs after fills are recorded | pass (caught by exit tests) |
 | Real gap: after canceling a live entry order for liquidation, local order state was stale | Exit cycle now reconciles after a cancel | pass |
 | Test bypassed the risk engine's own refusal when checking the DB one-active-trade-per-ticker backstop | Test now builds the decision directly | pass |
+| Real flaw: a non-leader's `open_trade` persisted an intent row before the lease check, polluting shared state | `require_leader()` now runs first in `open_trade` and before an exit order is planned | pass |
+
+## Local process check (manual, 15 Dec 2026, BROKER_MODE=fake, SQLite)
+- Started `python -m anchorline.worker` and `uvicorn anchorline.web:app_factory`: `/healthz` 200, `/readyz` 200, `/api/status` showed lease epoch 1, a fresh snapshot, the persisted `cycle` job, and 14 Dec as missed.
+- `kill -9` on the worker, started a new one: it took over after lease expiry (epoch 2), audit shows `leader_elected` + `recovery_reconciled` for both.
+- Caveat: fake mode uses an in-memory broker, so this proves process/lease/schedule behaviour only, not Alpaca connectivity.

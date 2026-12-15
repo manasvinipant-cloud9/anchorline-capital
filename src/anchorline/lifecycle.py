@@ -8,7 +8,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 from . import calendar_xnys as cal
 from .broker import BrokerError, BrokerPort, BrokerTimeout, DuplicateOrderError, Order
@@ -24,12 +24,23 @@ def _dt(s: str) -> datetime:
     return datetime.fromisoformat(s)
 
 
+class NotLeaderError(RuntimeError):
+    """Raised when a process without the worker lease tries to submit an order."""
+
+
 class TradeManager:
-    def __init__(self, broker: BrokerPort, store: Store, risk: RiskEngine, clock: Clock) -> None:
+    def __init__(self, broker: BrokerPort, store: Store, risk: RiskEngine, clock: Clock,
+                 guard: Optional[Callable[[], bool]] = None) -> None:
         self.broker, self.store, self.risk, self.clock = broker, store, risk, clock
+        self.guard = guard  # returns True only while this process holds the live lease
+
+    def require_leader(self, what: str = "write") -> None:
+        if self.guard is not None and not self.guard():
+            raise NotLeaderError("worker lease not held; refusing to %s" % what)
 
     # ---- entry -------------------------------------------------------------
     def open_trade(self, decision: Decision, event_ref: str) -> int:
+        self.require_leader("open a trade")  # a non-leader must not even persist an intent
         if not decision.approved or not decision.reservation_id:
             raise ValueError("decision is not an approved, reserved buy")
         if not event_ref or not event_ref.strip():
@@ -56,6 +67,7 @@ class TradeManager:
     def submit_persisted(self, cid: str) -> Optional[Order]:
         """Submit an order whose intent row already exists. Timeout => look up, never resubmit."""
         row, now = self.store.get_order(cid), self.clock.now()
+        self.require_leader("submit %s" % cid)
         o: Optional[Order] = None
         try:
             o = self.broker.submit_limit_order(cid, row["symbol"], row["side"], D(row["qty"]), D(row["limit_price"]))

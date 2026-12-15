@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional, Sequence
@@ -53,6 +54,18 @@ CREATE TABLE IF NOT EXISTS audit_event (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   ts TEXT NOT NULL, kind TEXT NOT NULL, trade_id INTEGER, detail TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS lease (
+  name TEXT PRIMARY KEY, holder TEXT NOT NULL, epoch INTEGER NOT NULL,
+  expires_at TEXT NOT NULL, heartbeat_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS job_state (
+  job TEXT NOT NULL, key TEXT NOT NULL, status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at TEXT, last_result TEXT, updated_at TEXT NOT NULL, PRIMARY KEY (job, key)
+);
+CREATE TABLE IF NOT EXISTS snapshot (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL,
+  equity TEXT NOT NULL, cash TEXT NOT NULL, buying_power TEXT NOT NULL, positions TEXT NOT NULL
+);
 CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit_event
   BEGIN SELECT RAISE(ABORT, 'audit rows are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit_event
@@ -72,19 +85,19 @@ def _s(v: Any) -> Any:
 
 class Store:
     def __init__(self, path: str = ":memory:") -> None:
-        self.conn = sqlite3.connect(path, check_same_thread=False)
+        self._lock = threading.RLock()
+        self.conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=10)
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
-        self.conn.commit()
 
     # ---- helpers ----------------------------------------------------------
     def _q(self, sql: str, args: Sequence = ()) -> List[Dict[str, Any]]:
-        return [dict(r) for r in self.conn.execute(sql, args).fetchall()]
+        with self._lock:
+            return [dict(r) for r in self.conn.execute(sql, args).fetchall()]
 
     def _x(self, sql: str, args: Sequence = ()) -> sqlite3.Cursor:
-        cur = self.conn.execute(sql, args)
-        self.conn.commit()
-        return cur
+        with self._lock:
+            return self.conn.execute(sql, args)
 
     # ---- audit / incidents -------------------------------------------------
     def audit(self, ts: datetime, kind: str, trade_id: Optional[int] = None, **detail: Any) -> None:
@@ -175,3 +188,66 @@ class Store:
 
     def quarantine_list(self) -> List[Dict[str, Any]]:
         return self._q("SELECT * FROM quarantine ORDER BY symbol")
+
+    # ---- leases (only the holder may submit orders) --------------------------------
+    def acquire_lease(self, name: str, holder: str, now: datetime, ttl_s: int) -> Optional[int]:
+        """Atomically acquire or renew. Returns the fencing epoch, or None if someone else holds it.
+        A takeover (including our own expired lease) bumps the epoch so recovery re-runs."""
+        from datetime import timedelta
+        with self._lock:
+            self.conn.execute("BEGIN IMMEDIATE")
+            try:
+                rows = self._q("SELECT * FROM lease WHERE name=?", (name,))
+                exp = _s(now + timedelta(seconds=ttl_s))
+                if not rows:
+                    epoch = 1
+                    self.conn.execute("INSERT INTO lease VALUES (?,?,?,?,?)", (name, holder, epoch, exp, _s(now)))
+                else:
+                    r = rows[0]
+                    live = datetime.fromisoformat(r["expires_at"]) > now
+                    if live and r["holder"] != holder:
+                        self.conn.execute("COMMIT")
+                        return None
+                    epoch = r["epoch"] if (live and r["holder"] == holder) else r["epoch"] + 1
+                    self.conn.execute("UPDATE lease SET holder=?, epoch=?, expires_at=?, heartbeat_at=? WHERE name=?",
+                                      (holder, epoch, exp, _s(now), name))
+                self.conn.execute("COMMIT")
+                return int(epoch)
+            except Exception:
+                self.conn.execute("ROLLBACK")
+                raise
+
+    def lease_held(self, name: str, holder: str, epoch: int, now: datetime) -> bool:
+        rows = self._q("SELECT * FROM lease WHERE name=?", (name,))
+        return bool(rows) and rows[0]["holder"] == holder and rows[0]["epoch"] == epoch and \
+            datetime.fromisoformat(rows[0]["expires_at"]) > now
+
+    def get_lease(self, name: str) -> Optional[Dict[str, Any]]:
+        rows = self._q("SELECT * FROM lease WHERE name=?", (name,))
+        return rows[0] if rows else None
+
+    def release_lease(self, name: str, holder: str, now: datetime) -> None:
+        self._x("UPDATE lease SET expires_at=? WHERE name=? AND holder=?", (_s(now), name, holder))
+
+    # ---- jobs ------------------------------------------------------------------------
+    def get_job_state(self, job: str, key: str) -> Optional[Dict[str, Any]]:
+        rows = self._q("SELECT * FROM job_state WHERE job=? AND key=?", (job, key))
+        return rows[0] if rows else None
+
+    def put_job_state(self, job: str, key: str, status: str, attempts: int, next_attempt_at: Optional[datetime],
+                      last_result: str, now: datetime) -> None:
+        self._x("INSERT OR REPLACE INTO job_state VALUES (?,?,?,?,?,?,?)",
+                (job, key, status, attempts, _s(next_attempt_at) if next_attempt_at else None, last_result, _s(now)))
+
+    def job_states(self) -> List[Dict[str, Any]]:
+        return self._q("SELECT * FROM job_state ORDER BY job, key")
+
+    # ---- snapshots -------------------------------------------------------------------
+    def insert_snapshot(self, ts: datetime, account: Any, positions: Any) -> None:
+        pos = [{"symbol": p.symbol, "qty": str(p.qty), "price": str(p.current_price)} for p in positions]
+        self._x("INSERT INTO snapshot(ts,equity,cash,buying_power,positions) VALUES (?,?,?,?,?)",
+                (_s(ts), _s(account.equity), _s(account.cash), _s(account.buying_power), json.dumps(pos)))
+
+    def latest_snapshot(self) -> Optional[Dict[str, Any]]:
+        rows = self._q("SELECT * FROM snapshot ORDER BY id DESC LIMIT 1")
+        return rows[0] if rows else None
