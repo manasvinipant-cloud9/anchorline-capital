@@ -227,6 +227,10 @@ def main() -> None:  # pragma: no cover - local entrypoint
         store, clock, outbox, recipients,
         lambda: {"entries_enabled": risk.policy.entries_enabled, "paused": risk.policy.paused,
                  "version": risk.policy.version})))
+    from .finalize import final_due_time, make_final_handler
+    jobs.append(TimedJob("final_report", [final_due_time()], make_final_handler(
+        tm, store, clock, outbox, recipients,
+        lambda: {"entries_enabled": risk.policy.entries_enabled, "paused": risk.policy.paused, "version": risk.policy.version})))
     stop = threading.Event()
     print("worker %s started; db=%s entries_enabled=%s" % (holder, path, settings.entries_enabled))
     try:

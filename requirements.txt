@@ -1,0 +1,9 @@
+# Exact versions the test suite last passed with (Python 3.9.6). Deploy target is Python 3.12: re-run the suite there first.
+fastapi==0.128.8
+starlette==0.49.3
+pydantic==2.13.5
+uvicorn==0.39.0
+anyio==4.12.1
+h11==0.16.0
+click==8.1.8
+typing_extensions==4.16.0

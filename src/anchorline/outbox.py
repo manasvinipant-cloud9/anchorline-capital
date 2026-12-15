@@ -5,6 +5,7 @@ provider says so. Timeouts are ambiguous: the retry reuses the same Message-ID.
 """
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from typing import Dict, List, Optional
 
@@ -23,6 +24,9 @@ class Outbox:
 
     def enqueue(self, key: str, kind: str, recipient: str, subject: str, text: str, html: Optional[str] = None) -> bool:
         """Idempotent: a second enqueue with the same key is ignored. Returns True if newly queued."""
+        subject = re.sub(r"[\x00-\x1f\x7f\u2028\u2029]+", " ", subject).strip()[:200]  # never let inbound text inject headers
+        if not re.match(r"^[^\s,;<>\"()]+@[^\s,;<>\"()]+$", recipient):
+            raise ValueError("recipient must be exactly one plain address")
         mid = "<%s@%s>" % (key.replace(" ", "_").replace(":", "."), self.domain)
         return self.store.outbox_enqueue(self.clock.now(), key, kind, recipient, subject, text, html, mid)
 

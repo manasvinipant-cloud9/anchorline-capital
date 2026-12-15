@@ -6,7 +6,7 @@
 | R2 | Sessions 14-18 Dec 2026, exchange calendar, ET with IST display | `calendar_xnys.py`, `pilot.py` | `test_calendar.py` | DONE-VERIFIED (local); holiday table needs check vs nyse.com |
 | R3 | Sell within 3 trading days, entry session = day 1, capped at 18 Dec | `holding_deadline_session` | `test_calendar.py` | DONE-VERIFIED (local) |
 | R4 | No stock > 10%; cash never exhausted | `policy.py`, `risk.py` | `test_risk.py` | DONE-VERIFIED vs FakeBroker; order lifecycle integration PENDING |
-| R5 | Each entry has a news event, written reason, accessible link | - | - | PENDING |
+| R5 | Each entry has a news event, written reason, accessible link | `pipeline.py` (link probe before entry), `news_store.py` signal table, `report.py`, `dashboard.py` | `test_news_pipeline.py` | DONE-VERIFIED vs fixtures; no real news source or live link check yet (PENDING) |
 | R14 | Order lifecycle: intent persisted first, timeout => lookup not resubmit, fills idempotent, unknown positions quarantined, immutable audit | `store.py`, `lifecycle.py` | `test_lifecycle.py` | DONE-VERIFIED vs FakeBroker; SQLite only (Neon swap PENDING) |
 | R15 | Exit scheduler: 60-min liquidation on deadline/18 Dec, escalation ladder, overdue + halt breach logging, over-cap rebalance, stop/profit | `exits.py` | `test_exits.py` | DONE-VERIFIED vs FakeBroker; not yet driven by a worker loop |
 | R16 | Always-on worker: DB lease with fencing epoch, persisted schedule, restart recovery reconciles broker first, health/readiness, read-only web | `worker.py`, `web.py`, `store.py` (lease, job_state, snapshot) | `test_worker.py`, `test_web.py` + manual local run | DONE-VERIFIED locally (fake broker, SQLite); deployment, Postgres lease semantics, backups PENDING |
@@ -17,12 +17,12 @@
 | R21 | Policy by email: exact-sender + provider-authenticated only; deterministic typed parse; ambiguity/conflict/units -> clarification; immutables refused whole; atomic immutable versions (old/new, sender evidence, hash); prospective; pending entries revalidated; over-cap rebalanced; acknowledgement; restart restores last valid; entries switch is operator-only | `policy_mail.py`, `phasec_store.py` | `test_phase_c.py` | DONE-VERIFIED vs fake mailbox; real provider headers and real phrasing PENDING |
 | R22 | Learning: predeclared outcome metric, Beta(3,3), fractional primary/corroborating attribution, neutral until 3 obs, bounded 0.7-1.2, idempotent per closed lifecycle, history with before/after + sample count | `learning.py` | `test_phase_c.py` | DONE-VERIFIED; benchmark-adjusted metric PENDING (no market data) |
 | R23 | Cost ledger: measured/estimated/unknown, unknown never zero, idempotent refs, documented hosting allocation | `costs.py` | `test_phase_c.py` | DONE-VERIFIED; real provider prices and hosting PENDING |
-| R6 | >= 20 completed trades target; never lower threshold to reach it | - | - | PENDING |
-| R7 | Learn source weights after closed trades | - | - | PENDING |
-| R8 | Daily pre-open report to squad_1@pg27.mesaschool.co at 19:30 IST | `report_time` only | `test_calendar.py` | PENDING |
-| R9 | Authenticated condition changes from same address, prospective | - | - | PENDING |
-| R10 | Dashboard: Karthik / one family / Anand | - | - | PENDING |
-| R11 | Live URL + GitHub URL; keys only via faculty form | - | - | PENDING |
+| R6 | >= 20 completed trades target; never lower threshold to reach it | `scoring.py` (0.70 default) | `test_news_pipeline.py` | Threshold rule DONE-VERIFIED. The count itself is NOT achieved and NOT guaranteed: no real feed is connected |
+| R7 | Learn source weights after closed trades | `learning.py` | `test_phase_c.py` | DONE-VERIFIED mechanics; weak evidence in 5 days; no benchmark-adjusted metric |
+| R8 | Daily pre-open report to squad_1@pg27.mesaschool.co at 19:30 IST | `report.py`, `report_job.py`, `outbox.py`, `finalize.py` (final report) | `test_outbox_report.py`, `test_pilot_end.py` | DONE-VERIFIED vs fake mailbox; real send PENDING. Faculty address only with MAIL_ALLOW_FACULTY=true |
+| R9 | Authenticated condition changes from same address, prospective | `policy_mail.py`, `inbound.py` | `test_phase_c.py`, `test_mail_auth.py` | DONE-VERIFIED vs fake mailbox; real provider headers PENDING |
+| R10 | Dashboard: Karthik / one family / Anand | `dashboard.py` | `test_dashboard.py` | DONE-VERIFIED locally; live URL PENDING |
+| R11 | Live URL + GitHub URL; keys only via faculty form | - | `scripts/secret_scan.py` (tree + history clean) | PENDING: no host, no GitHub remote, nothing submitted |
 | R13 | Broker port, FakeBroker with fault injection, Alpaca paper adapter (read-only by default), read-only check script | `broker.py`, `fake_broker.py`, `alpaca_paper.py`, `scripts/check_paper_readonly.py` | `test_fake_broker.py`, `test_alpaca_adapter.py` | DONE-VERIFIED vs fake; live Alpaca PENDING |
 | R12 | Missed session reported truthfully, no backfill | `sessions.py` | `test_sessions.py` | DONE-VERIFIED (local) |
 
@@ -32,3 +32,6 @@
 - Persistence uses stdlib sqlite3 (not SQLAlchemy/Alembic as the master prompt suggests) to stay light; swap to Postgres driver at deploy is PENDING.
 - Local dev DB will be SQLite; deployment DB will be Neon Postgres.
 - Submission deadline in the brief was 13 Dec EoD; extension is the user's report, to be disclosed to faculty.
+
+| R24 | Pilot end: no new entries after 18 Dec, final reconcile, flat verification (never claimed unless broker AND local state agree), final post-pilot report as a separate deliverable | `finalize.py`, `pipeline.entries_window_open` | `test_pilot_end.py` | DONE-VERIFIED vs fakes |
+| R25 | Security: no secrets in tree/history/bundles/errors; header/recipient injection blocked; docs endpoints closed | `scripts/secret_scan.py`, `outbox.py`, `web.py` | `test_secret_scan.py`, `test_redteam.py` | DONE-VERIFIED locally |

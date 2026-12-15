@@ -139,7 +139,8 @@ def quiet_reason(entries_enabled: bool, paused: bool) -> str:
 
 
 def build_report(store: Store, session_date: date, now: datetime, entries_enabled: bool, paused: bool = False,
-                 policy_version: int = 1, test: bool = False, late_note: Optional[str] = None) -> Report:
+                 policy_version: int = 1, test: bool = False, late_note: Optional[str] = None,
+                 final: Optional[List[str]] = None) -> Report:
     since = _prev_report_time(store)
     trades = [_trade_facts(store, t) for t in store.all_trades()]
     opened = [x for x in trades if x["t"]["entry_time"] and (since is None or _dt(x["t"]["entry_time"]) > since)
@@ -171,12 +172,15 @@ def build_report(store: Store, session_date: date, now: datetime, entries_enable
 
     L: List[str] = []
     A = L.append
-    A("ANCHORLINE CAPITAL - PRE-OPEN PILOT REPORT" + ("  [TEST - not sent to faculty]" if test else ""))
+    A(("ANCHORLINE CAPITAL - FINAL POST-PILOT REPORT" if final is not None else "ANCHORLINE CAPITAL - PRE-OPEN PILOT REPORT") + ("  [TEST - not sent to faculty]" if test else ""))
     A("Paper-trading account only. Learning exercise, not investment advice.")
     if late_note:
         A("NOTE: " + late_note)
     A("")
-    A("Session: %s (US market opens 09:30 ET = 20:00 IST)" % session_date.strftime("%a %d %b %Y"))
+    if final is not None:
+        A("Pilot window: Mon 14 Dec to Fri 18 Dec 2026 (this report is sent after the final close and the final reconciliation).")
+    else:
+        A("Session: %s (US market opens 09:30 ET = 20:00 IST)" % session_date.strftime("%a %d %b %Y"))
     A("Report generated: %s" % fdt(now))
     if snap:
         A("Account data as of: %s%s" % (fdt(snap_ts), "  ** STALE: figures below may be out of date **" if stale else ""))
@@ -185,6 +189,10 @@ def build_report(store: Store, session_date: date, now: datetime, entries_enable
     A("Covers: %s" % ("activity since the previous report (%s)" % fdt(since) if since else
                       "all activity since the system started (this is the first report)"))
     A("")
+    if final is not None:
+        A("PILOT END STATUS")
+        L.extend(final)
+        A("")
     A("PORTFOLIO")
     A("  Starting equity:  %s" % money(INITIAL_EQUITY))
     if equity is not None:
@@ -235,16 +243,17 @@ def build_report(store: Store, session_date: date, now: datetime, entries_enable
     L.extend(funnel_lines(NewsRepo(store).funnel(since)))
     A("")
 
-    A("PLANNED (NOT YET EXECUTED - these are plans, not completed actions)")
+    A("PLANNED (NOT YET EXECUTED - these are plans, not completed actions)" if final is None else "NOTHING FURTHER IS PLANNED EXCEPT AS STATED IN PILOT END STATUS")
     planned = False
-    for x in open_now:
+    for x in (open_now if final is None else []):
         t = x["t"]
         dl = date.fromisoformat(t["deadline_session"])
         if cal.is_session(dl):
             A("  PLANNED: sell %s on or before %s; forced liquidation starts %s." % (
                 t["symbol"], dl.strftime("%a %d %b"), fdt(cal.liquidation_start(dl))))
             planned = True
-    A("  PLANNED: new buys are decided only after the open, from news that passes every check; none are pre-committed.")
+    A("  PLANNED: new buys are decided only after the open, from news that passes every check; none are pre-committed." if final is None
+      else "  No new entries will be made: the pilot window is over.")
     A("")
 
     A("POLICY AND LEARNING")
@@ -271,13 +280,14 @@ def build_report(store: Store, session_date: date, now: datetime, entries_enable
             A("  Holding-deadline breaches recorded: %d (see audit log)." % len(breaches))
         if store.incidents("qty_mismatch"):
             A("  Quantity mismatches between records and broker: %d." % len(store.incidents("qty_mismatch")))
-    if not opened and not closed:
+    if not opened and not closed and final is None:
         A("")
         A("NO-TRADE EXPLANATION")
         A("  " + quiet_reason(entries_enabled, paused))
 
     text = "\n".join(L) + "\n"
-    subject = "%sAnchorline pilot report - %s pre-open (19:30 IST)" % ("[TEST] " if test else "", session_date.strftime("%d %b %Y"))
+    subject = ("%sAnchorline pilot FINAL report (post-close, 18 Dec 2026)" % ("[TEST] " if test else "")) if final is not None else \
+        "%sAnchorline pilot report - %s pre-open (19:30 IST)" % ("[TEST] " if test else "", session_date.strftime("%d %b %Y"))
     esc = _html.escape(text)
     esc = re.sub(r"(https?://[^\s<]+)", r'<a href="\1">\1</a>', esc)
     htm = '<html><body><pre style="font-family:Menlo,Consolas,monospace;font-size:13px;white-space:pre-wrap">%s</pre></body></html>' % esc
