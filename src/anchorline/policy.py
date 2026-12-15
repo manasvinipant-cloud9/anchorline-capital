@@ -31,6 +31,8 @@ class Policy:
     max_spread_pct: Decimal = D("0.5")
     max_limit_over_ask_pct: Decimal = D("0.5")
     daily_loss_halt_pct: Decimal = D("2")
+    stop_loss_pct: Decimal = D("0")  # 0 = disabled
+    take_profit_pct: Decimal = D("0")  # 0 = disabled
     blocked_symbols: FrozenSet[str] = field(default_factory=frozenset)
     allowed_symbols: FrozenSet[str] = field(default_factory=frozenset)  # empty = no restriction
 
@@ -43,6 +45,7 @@ class Policy:
             raise PolicyError("cash_reserve_pct must be in [1, 90]")
         if not (1 <= self.max_hold_days <= IMMUTABLE_MAX_HOLD_SESSIONS):
             raise PolicyError("max_hold_days must be in [1, %d]" % IMMUTABLE_MAX_HOLD_SESSIONS)
-        for name in ("slippage_buffer_pct", "max_spread_pct", "max_limit_over_ask_pct", "daily_loss_halt_pct"):
+        for name in ("slippage_buffer_pct", "max_spread_pct", "max_limit_over_ask_pct", "daily_loss_halt_pct",
+                     "stop_loss_pct", "take_profit_pct"):
             if getattr(self, name) < 0:
                 raise PolicyError("%s must be >= 0" % name)

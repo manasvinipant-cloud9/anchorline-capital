@@ -7,6 +7,8 @@
 | R3 | Sell within 3 trading days, entry session = day 1, capped at 18 Dec | `holding_deadline_session` | `test_calendar.py` | DONE-VERIFIED (local) |
 | R4 | No stock > 10%; cash never exhausted | `policy.py`, `risk.py` | `test_risk.py` | DONE-VERIFIED vs FakeBroker; order lifecycle integration PENDING |
 | R5 | Each entry has a news event, written reason, accessible link | - | - | PENDING |
+| R14 | Order lifecycle: intent persisted first, timeout => lookup not resubmit, fills idempotent, unknown positions quarantined, immutable audit | `store.py`, `lifecycle.py` | `test_lifecycle.py` | DONE-VERIFIED vs FakeBroker; SQLite only (Neon swap PENDING) |
+| R15 | Exit scheduler: 60-min liquidation on deadline/18 Dec, escalation ladder, overdue + halt breach logging, over-cap rebalance, stop/profit | `exits.py` | `test_exits.py` | DONE-VERIFIED vs FakeBroker; not yet driven by a worker loop |
 | R6 | >= 20 completed trades target; never lower threshold to reach it | - | - | PENDING |
 | R7 | Learn source weights after closed trades | - | - | PENDING |
 | R8 | Daily pre-open report to squad_1@pg27.mesaschool.co at 19:30 IST | `report_time` only | `test_calendar.py` | PENDING |
@@ -19,5 +21,6 @@
 ## Deviations and assumptions
 - `ANCHORLINE_BUILD_PLAN.md` was not available; built from brief, SKILL, engineering and acceptance files.
 - Local dev uses Python 3.9 (3.12 not installed). Code avoids 3.10+ syntax; target remains 3.12 for deployment.
+- Persistence uses stdlib sqlite3 (not SQLAlchemy/Alembic as the master prompt suggests) to stay light; swap to Postgres driver at deploy is PENDING.
 - Local dev DB will be SQLite; deployment DB will be Neon Postgres.
 - Submission deadline in the brief was 13 Dec EoD; extension is the user's report, to be disclosed to faculty.
