@@ -5,7 +5,7 @@
 | R1 | Alpaca PAPER only; fail closed on live endpoint/key | `config.py` | `test_config_guard.py` | DONE-VERIFIED (local); paper host and `PK` key prefix are unverified against Alpaca docs |
 | R2 | Sessions 14-18 Dec 2026, exchange calendar, ET with IST display | `calendar_xnys.py`, `pilot.py` | `test_calendar.py` | DONE-VERIFIED (local); holiday table needs check vs nyse.com |
 | R3 | Sell within 3 trading days, entry session = day 1, capped at 18 Dec | `holding_deadline_session` | `test_calendar.py` | DONE-VERIFIED (local) |
-| R4 | No stock > 10%; cash never exhausted | - | - | PENDING (risk engine) |
+| R4 | No stock > 10%; cash never exhausted | `policy.py`, `risk.py` | `test_risk.py` | DONE-VERIFIED vs FakeBroker; order lifecycle integration PENDING |
 | R5 | Each entry has a news event, written reason, accessible link | - | - | PENDING |
 | R6 | >= 20 completed trades target; never lower threshold to reach it | - | - | PENDING |
 | R7 | Learn source weights after closed trades | - | - | PENDING |
