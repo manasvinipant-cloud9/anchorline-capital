@@ -31,7 +31,7 @@ Every claim below is either backed by a command you can re-run or is marked PEND
 | Item | Why pending |
 |---|---|
 | Deployment, live dashboard URL, outside-device check | No host chosen; nothing deployed |
-| GitHub repository URL | No remote exists; nothing pushed |
+| GitHub repository | Private repo created and pushed on 15 Dec 2026 (https://github.com/manasvinipant-cloud9/anchorline-capital, default branch `main`). `.env` is not tracked; the history scan was clean before the push. Faculty need access: make it public or add them, a decision still open |
 | Alpaca order placement and fills | Read-only connectivity is now VERIFIED (below). No order has ever been placed with the real adapter: submit/cancel/fill field handling is verified only against FakeBroker and recorded Alpaca-shaped fixtures |
 | Real news source and LLM provider | Chosen: SEC EDGAR 8-K filings (free, official, stable URLs) and an LLM behind a provider-neutral port: Gemini (`gemini-3.5-flash-lite`, the user's key; ONE live check on 15 Dec 2026 returned HTTP 200 with the expected shape and usage fields; `gemini-3.8-flash` returned 503 "high demand") or Claude (`LLM_PROVIDER=anthropic`). Gemini free-tier content may be used by Google to improve its products; only public SEC filing text is sent. EDGAR field names and `company_tickers.json` layout are from memory (the SEC pages do not list them); the SDK call was checked only for signature (`output_config` accepted by anthropic 0.125.0) and against a fake client |
 | Entries from news | `EntryEngine` is not wired into the worker and no market-data adapter exists, so the news path logs signals but cannot enter. 8-Ks are issuer disclosures, not independent news; one filing per event limits corroboration |
