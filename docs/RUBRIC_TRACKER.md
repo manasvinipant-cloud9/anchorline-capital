@@ -12,7 +12,7 @@ Last updated: 15 Dec 2026, after Phase A step 6.
 | E | Source selection and learning | - | - | PENDING |
 | F | Adaptation to emailed changes | `mail.py`, `inbound.py` (authentication + quarantine only) | `test_mail_auth.py`, `test_inbound.py` | PARTIAL: authentication/quarantine DONE-VERIFIED (synthetic); typed diff, validator, apply, rebalance, acknowledgement PENDING |
 | G | Daily pre-open report | `report.py`, `report_job.py`, `outbox.py` | `test_outbox_report.py` | PARTIAL: DONE-VERIFIED vs fake mailbox, includes written reasons and candidate funnel; real send and cost ledger PENDING |
-| H | Dashboard (3 roles) | - | - | PENDING |
+| H | Dashboard (3 roles) | `dashboard.py` | `test_dashboard.py` | DONE-VERIFIED locally (demo data); live outside-device URL PENDING |
 | I | Submission integrity | - | - | PENDING (no GitHub remote, no host) |
 | J | Portfolio performance | outcome, not controllable | - | n/a |
 
