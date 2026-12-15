@@ -10,6 +10,7 @@ from typing import List, Tuple
 
 RULES = [
     ("alpaca_key_id", re.compile(r"\b(PK|AK)[A-Z0-9]{16,}\b")),
+    ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z_\-]{30,}")),
     ("aws_access_key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("api_secret_assignment", re.compile(r"(?i)(secret|apca[-_]api[-_]secret[-_]key|api[-_]?key|token|passw(or)?d)\w*[\"']?\s*[:=]\s*[\"'][A-Za-z0-9/+_\-]{20,}[\"']")),
     ("sk_token", re.compile(r"\bsk-[A-Za-z0-9_\-]{20,}")),

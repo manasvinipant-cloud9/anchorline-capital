@@ -239,20 +239,24 @@ def main() -> None:  # pragma: no cover - local entrypoint
         from .edgar import EdgarSource, load_watchlist
         from .extract import ExtractorError
         from .llm_extractor import AnthropicExtractor
+        from .gemini_extractor import GeminiExtractor
         from .news_jobs import make_news_poll, make_signal_job
         from .pipeline import SignalEngine
         from .ssrf import SafeFetcher, make_urllib_transport
         ua = env.get("SEC_USER_AGENT", "")
         if "@" not in ua:
             raise SystemExit("NEWS_ENABLED needs SEC_USER_AGENT = 'Name contact@email' (SEC fair-access rule). Not started.")
-        if not env.get("ANTHROPIC_API_KEY"):
-            raise SystemExit("NEWS_ENABLED needs ANTHROPIC_API_KEY in the host environment. Not started.")
+        provider = env.get("LLM_PROVIDER", "gemini").lower()
+        if provider not in ("gemini", "anthropic"):
+            raise SystemExit("LLM_PROVIDER must be gemini or anthropic. Not started.")
+        if not env.get("GEMINI_API_KEY" if provider == "gemini" else "ANTHROPIC_API_KEY"):
+            raise SystemExit("NEWS_ENABLED with LLM_PROVIDER=%s needs its API key in the host environment. Not started." % provider)
         fetcher = SafeFetcher(make_urllib_transport(ua), allowed_domains=("sec.gov",))
         watch = load_watchlist(fetcher, env.get("EDGAR_WATCHLIST", "AAPL,MSFT,NVDA,AMZN,GOOGL,META,TSLA,JPM").split(","))
         if md is not None:  # only tradable, active US equities stay on the watchlist
             watch = {k: v for k, v in watch.items() if md.asset_tradable(k)}
         source = EdgarSource(fetcher, clock, watch)
-        engine = SignalEngine(store, clock, AnthropicExtractor(), md.context if md else (lambda sym: None),
+        engine = SignalEngine(store, clock, (GeminiExtractor() if provider == "gemini" else AnthropicExtractor()), md.context if md else (lambda sym: None),
                               ledger=CostLedger(store, clock), prices=PriceTable.from_env(dict(env)))
         if md is not None:
             from .alpaca_data import day_start_equity

@@ -10,6 +10,7 @@ FIELDS = [  # (name, secret?, default)
     ("ALPACA_KEY_ID", True, ""), ("ALPACA_SECRET_KEY", True, ""),
     ("ALPACA_BASE_URL", False, "https://paper-api.alpaca.markets"), ("ALPACA_PAPER", False, "true"),
     ("DATABASE_URL", False, "sqlite:///./local.db"), ("ENTRIES_ENABLED", False, "false"),
+    ("LLM_PROVIDER", False, "gemini"), ("GEMINI_API_KEY", True, ""), ("SEC_USER_AGENT", False, ""),
 ]
 cur = {}
 if PATH.exists():
