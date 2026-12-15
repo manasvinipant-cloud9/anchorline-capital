@@ -66,6 +66,18 @@ CREATE TABLE IF NOT EXISTS snapshot (
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL,
   equity TEXT NOT NULL, cash TEXT NOT NULL, buying_power TEXT NOT NULL, positions TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS outbox (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, kind TEXT NOT NULL,
+  recipient TEXT NOT NULL, subject TEXT NOT NULL, body_text TEXT NOT NULL, body_html TEXT,
+  message_id TEXT NOT NULL UNIQUE, status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at TEXT, receipt TEXT, last_error TEXT, created_at TEXT NOT NULL, sent_at TEXT
+);
+CREATE TABLE IF NOT EXISTS inbound_email (
+  message_id TEXT PRIMARY KEY, uid INTEGER, from_addr TEXT, from_display TEXT, subject TEXT,
+  received_at TEXT NOT NULL, auth_status TEXT NOT NULL, auth_detail TEXT NOT NULL,
+  classification TEXT NOT NULL, status TEXT NOT NULL, flags TEXT NOT NULL,
+  body_hash TEXT NOT NULL, excerpt TEXT NOT NULL, attachments INTEGER NOT NULL DEFAULT 0
+);
 CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit_event
   BEGIN SELECT RAISE(ABORT, 'audit rows are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit_event
@@ -251,3 +263,33 @@ class Store:
     def latest_snapshot(self) -> Optional[Dict[str, Any]]:
         rows = self._q("SELECT * FROM snapshot ORDER BY id DESC LIMIT 1")
         return rows[0] if rows else None
+
+    # ---- outbox ----------------------------------------------------------------------
+    def outbox_enqueue(self, now: datetime, key: str, kind: str, recipient: str, subject: str, text: str,
+                       html: Optional[str], message_id: str) -> bool:
+        cur = self._x("INSERT OR IGNORE INTO outbox(key,kind,recipient,subject,body_text,body_html,message_id,status,created_at)"
+                      " VALUES (?,?,?,?,?,?,?,'pending',?)", (key, kind, recipient, subject, text, html, message_id, _s(now)))
+        return cur.rowcount == 1
+
+    def outbox_due(self, now: datetime) -> List[Dict[str, Any]]:
+        return [r for r in self._q("SELECT * FROM outbox WHERE status IN ('pending','retry') ORDER BY id")
+                if not r["next_attempt_at"] or datetime.fromisoformat(r["next_attempt_at"]) <= now]
+
+    def outbox_update(self, key: str, **f: Any) -> None:
+        self._x("UPDATE outbox SET %s WHERE key=?" % ",".join("%s=?" % k for k in f), [_s(v) for v in f.values()] + [key])
+
+    def outbox_get(self, key: str) -> Optional[Dict[str, Any]]:
+        r = self._q("SELECT * FROM outbox WHERE key=?", (key,))
+        return r[0] if r else None
+
+    def outbox_all(self) -> List[Dict[str, Any]]:
+        return self._q("SELECT * FROM outbox ORDER BY id")
+
+    # ---- inbound email ---------------------------------------------------------------
+    def inbound_add(self, **f: Any) -> bool:
+        cur = self._x("INSERT OR IGNORE INTO inbound_email(%s) VALUES (%s)" % (",".join(f), ",".join("?" * len(f))),
+                      [_s(v) for v in f.values()])
+        return cur.rowcount == 1
+
+    def inbound_all(self) -> List[Dict[str, Any]]:
+        return self._q("SELECT * FROM inbound_email ORDER BY received_at, message_id")

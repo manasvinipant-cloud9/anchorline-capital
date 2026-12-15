@@ -1,7 +1,7 @@
 # Rubric tracker
 
 Weights are planning assumptions, not faculty numbers. Statuses: DONE-VERIFIED / DONE-UNVERIFIED / PENDING / BLOCKED.
-Last updated: 15 Dec 2026, after Phase A step 5.
+Last updated: 15 Dec 2026, after Phase A step 6.
 
 | # | Criterion | Code path | Test | Status |
 |---|---|---|---|---|
@@ -10,8 +10,8 @@ Last updated: 15 Dec 2026, after Phase A step 5.
 | C | Trade evidence and reasons | - | - | PENDING |
 | D | Trade count and judgment | - | - | PENDING |
 | E | Source selection and learning | - | - | PENDING |
-| F | Adaptation to emailed changes | - | - | PENDING |
-| G | Daily pre-open report | `calendar_xnys.report_time` (09:00 ET = 19:30 IST) only | `test_calendar.py` | PENDING |
+| F | Adaptation to emailed changes | `mail.py`, `inbound.py` (authentication + quarantine only) | `test_mail_auth.py`, `test_inbound.py` | PARTIAL: authentication/quarantine DONE-VERIFIED (synthetic); typed diff, validator, apply, rebalance, acknowledgement PENDING |
+| G | Daily pre-open report | `report.py`, `report_job.py`, `outbox.py` | `test_outbox_report.py` | PARTIAL: DONE-VERIFIED vs fake mailbox; real send, candidate-funnel reasons, per-trade written reason (needs step 7 signals), costs PENDING |
 | H | Dashboard (3 roles) | - | - | PENDING |
 | I | Submission integrity | - | - | PENDING (no GitHub remote, no host) |
 | J | Portfolio performance | outcome, not controllable | - | n/a |
