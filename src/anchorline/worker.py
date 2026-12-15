@@ -231,6 +231,27 @@ def main() -> None:  # pragma: no cover - local entrypoint
     jobs.append(TimedJob("final_report", [final_due_time()], make_final_handler(
         tm, store, clock, outbox, recipients,
         lambda: {"entries_enabled": risk.policy.entries_enabled, "paused": risk.policy.paused, "version": risk.policy.version})))
+    if env.get("NEWS_ENABLED", "false").lower() == "true":
+        from .costs import CostLedger, PriceTable
+        from .edgar import EdgarSource, load_watchlist
+        from .extract import ExtractorError
+        from .llm_extractor import AnthropicExtractor
+        from .news_jobs import make_news_poll, make_signal_job
+        from .pipeline import SignalEngine
+        from .ssrf import SafeFetcher, make_urllib_transport
+        ua = env.get("SEC_USER_AGENT", "")
+        if "@" not in ua:
+            raise SystemExit("NEWS_ENABLED needs SEC_USER_AGENT = 'Name contact@email' (SEC fair-access rule). Not started.")
+        if not env.get("ANTHROPIC_API_KEY"):
+            raise SystemExit("NEWS_ENABLED needs ANTHROPIC_API_KEY in the host environment. Not started.")
+        fetcher = SafeFetcher(make_urllib_transport(ua), allowed_domains=("sec.gov",))
+        watch = load_watchlist(fetcher, env.get("EDGAR_WATCHLIST", "AAPL,MSFT,NVDA,AMZN,GOOGL,META,TSLA,JPM").split(","))
+        source = EdgarSource(fetcher, clock, watch)
+        engine = SignalEngine(store, clock, AnthropicExtractor(), lambda sym: None, ledger=CostLedger(store, clock),
+                              prices=PriceTable.from_env(dict(env)))  # market context PENDING: no entries possible yet
+        jobs.append(IntervalJob("news_poll", 300, make_news_poll(store, clock, source)))
+        jobs.append(IntervalJob("signals", 120, make_signal_job(engine)))
+        print("news path ON: EDGAR 8-K for %s; signals evaluated, NO ENTRIES (market data PENDING)" % ",".join(sorted(watch)))
     stop = threading.Event()
     print("worker %s started; db=%s entries_enabled=%s" % (holder, path, settings.entries_enabled))
     try:

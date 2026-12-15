@@ -5,7 +5,7 @@ Every claim below is either backed by a command you can re-run or is marked PEND
 ## Verified locally (re-run to confirm)
 | Claim | Evidence |
 |---|---|
-| 397 automated tests pass (Python 3.9.6, fakes only) | `.venv/bin/pytest -q` |
+| 411 automated tests pass (Python 3.9.6, fakes only) | `.venv/bin/pytest -q` |
 | No secret-looking value in the working tree or any commit | `.venv/bin/python scripts/secret_scan.py` (0 findings; the scanner masks values) |
 | Clean install works and the web process starts from the Procfile command | `pip install .` in a fresh venv; `/healthz` 200, `/karthik` without credentials 303, `/docs` 404 |
 | Worker survives `kill -9` and a new worker takes over (lease epoch 1 -> 2, schedule persisted, reconcile first) | Manual run recorded in `docs/TEST_RESULTS.md` (fake broker: proves lease/schedule logic, not Alpaca) |
@@ -19,7 +19,8 @@ Every claim below is either backed by a command you can re-run or is marked PEND
 | Deployment, live dashboard URL, outside-device check | No host chosen; nothing deployed |
 | GitHub repository URL | No remote exists; nothing pushed |
 | Alpaca paper connectivity | No keys used. Paper host, `PK` key prefix and API field names are **unverified against Alpaca's docs**; the read-only script refuses to run without keys |
-| Real news source and LLM provider | Not chosen. The pipeline has only run on fixtures and a fake extractor |
+| Real news source and LLM provider | Chosen: SEC EDGAR 8-K filings (free, official, stable URLs) and Claude (`claude-opus-5-5`, low effort) via the official SDK. **Neither has been called live.** EDGAR field names and `company_tickers.json` layout are from memory (the SEC pages do not list them); the SDK call was checked only for signature (`output_config` accepted by anthropic 0.125.0) and against a fake client |
+| Entries from news | `EntryEngine` is not wired into the worker and no market-data adapter exists, so the news path logs signals but cannot enter. 8-Ks are issuer disclosures, not independent news; one filing per event limits corroboration |
 | Real mailbox: send, receive, provider `Authentication-Results` format and `authserv-id` | No mailbox; header parsing tested on hand-written Gmail-style headers only |
 | Any real report, acknowledgement or order | None has been sent or placed. No email has been sent to the faculty address |
 | NYSE 2026 holiday/early-close table | Hand-entered, **unverified against nyse.com** |

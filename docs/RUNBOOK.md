@@ -23,13 +23,14 @@ BROKER_MODE=fake .venv/bin/python -m anchorline.worker                          
 `BROKER_MODE=fake` and `MAIL_MODE=fake` print a banner; nothing real is touched. The local DB file is git-ignored.
 
 ## Environment (names only; values live in the host, never in git)
-`ALPACA_BASE_URL` (must be the paper host), `ALPACA_KEY_ID` (`PK...`), `ALPACA_SECRET_KEY`, `ALPACA_PAPER=true`, `DATABASE_URL`, `ENTRIES_ENABLED`, `BROKER_MODE`, `MAIL_*`, `DASH_TOKEN_KARTHIK`, `DASH_TOKEN_ANAND`, `DASH_TOKEN_FAMILY_F01`, `DASH_SESSION_SECRET`, `LLM_PRICE_*`. Dashboard tokens must be >= 24 characters; a role with no token stays closed. The paper keys and the mailbox identity go to faculty only through their form, never the repo, dashboard, logs or chat.
+`ALPACA_BASE_URL` (must be the paper host), `ALPACA_KEY_ID` (`PK...`), `ALPACA_SECRET_KEY`, `ALPACA_PAPER=true`, `DATABASE_URL`, `ENTRIES_ENABLED`, `BROKER_MODE`, `MAIL_*`, `DASH_TOKEN_KARTHIK`, `DASH_TOKEN_ANAND`, `DASH_TOKEN_FAMILY_F01`, `DASH_SESSION_SECRET`, `LLM_PRICE_*`, and for the news path `NEWS_ENABLED`, `SEC_USER_AGENT` (`Name contact@email`, required by the SEC), `EDGAR_WATCHLIST` (comma tickers), `ANTHROPIC_API_KEY`, `LLM_MODEL` (default `claude-opus-5-5`). With `NEWS_ENABLED=true` the worker refuses to start if `SEC_USER_AGENT` or `ANTHROPIC_API_KEY` is missing. Dashboard tokens must be >= 24 characters; a role with no token stays closed. The paper keys and the mailbox identity go to faculty only through their form, never the repo, dashboard, logs or chat.
 
 ## Gates before `ENTRIES_ENABLED=true` (stop-ship default is false)
 - [ ] Tests pass on the deploy Python (3.12) and `scripts/secret_scan.py` reports 0 findings.
 - [ ] Read-only broker check with the real paper keys passes (`scripts/check_paper_readonly.py`): paper host, account identity, starting state. Verify the paper host, `PK` key prefix and API field names against Alpaca's docs first.
 - [ ] Worker and web run on a host with **durable storage**; kill the worker and confirm it resumes (lease takeover, persisted schedule, reconcile first).
-- [ ] A real news source and an LLM provider are configured and tried on non-trading data.
+- [ ] News path tried once with real credentials on non-trading data: confirm EDGAR field names (`accessionNumber`, `form`, `acceptanceDateTime`, `primaryDocument`, `items`) and `company_tickers.json` layout match what `edgar.py` expects (UNVERIFIED), and that one filing becomes a logged signal with a working link.
+- [ ] Market-data adapter (Alpaca quotes + market context) built. Until then the news path logs signals but cannot enter (`no_market_data_gave_up`), and `EntryEngine` is not wired into the worker.
 - [ ] Mailbox: `MAIL_TRUSTED_AUTHSERV_ID` set from a real received message; a test email round trip to the TEST recipient works; a forged test email is quarantined.
 - [ ] Dashboard URL opens from a different device and network; wrong-role access is denied.
 - [ ] Only then switch to the faculty recipient (`MAIL_ALLOW_FACULTY=true`) and enable entries. Never send test mail to faculty.

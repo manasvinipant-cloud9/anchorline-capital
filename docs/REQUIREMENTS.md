@@ -35,3 +35,4 @@
 
 | R24 | Pilot end: no new entries after 18 Dec, final reconcile, flat verification (never claimed unless broker AND local state agree), final post-pilot report as a separate deliverable | `finalize.py`, `pipeline.entries_window_open` | `test_pilot_end.py` | DONE-VERIFIED vs fakes |
 | R25 | Security: no secrets in tree/history/bundles/errors; header/recipient injection blocked; docs endpoints closed | `scripts/secret_scan.py`, `outbox.py`, `web.py` | `test_secret_scan.py`, `test_redteam.py` | DONE-VERIFIED locally |
+| R26 | News source + LLM wiring: EDGAR 8-K source (SEC-only fetch, declared User-Agent, <=4 req/s), Claude extractor (no tools, errors => retry, no guessing), news/signal jobs, no entries | `edgar.py`, `llm_extractor.py`, `news_jobs.py`, `worker.py` | `test_edgar_llm.py` | DONE-VERIFIED vs fakes; live EDGAR/Anthropic PENDING; market data + entry wiring PENDING |

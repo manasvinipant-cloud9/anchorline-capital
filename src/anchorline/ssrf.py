@@ -92,6 +92,19 @@ def urllib_transport(url: str, timeout: float, max_bytes: int) -> Tuple[int, Dic
         return e.code, {k.lower(): v for k, v in e.headers.items()}, b""
 
 
+def make_urllib_transport(user_agent: str) -> Transport:  # pragma: no cover - network
+    """Same as urllib_transport but with a caller-declared User-Agent (SEC requires a contact)."""
+    def transport(url: str, timeout: float, max_bytes: int) -> Tuple[int, Dict[str, str], bytes]:
+        opener = urllib.request.build_opener(_NoRedirect)
+        req = urllib.request.Request(url, headers={"User-Agent": user_agent, "Accept-Encoding": "identity"})
+        try:
+            with opener.open(req, timeout=timeout) as r:
+                return r.status, {k.lower(): v for k, v in r.headers.items()}, r.read(max_bytes + 1)
+        except urllib.error.HTTPError as e:
+            return e.code, {k.lower(): v for k, v in e.headers.items()}, b""
+    return transport
+
+
 @dataclass(frozen=True)
 class FetchResult:
     status: int

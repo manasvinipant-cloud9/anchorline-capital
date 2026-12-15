@@ -7,3 +7,5 @@ anyio==4.12.1
 h11==0.16.0
 click==8.1.8
 typing_extensions==4.16.0
+anthropic==0.125.0   # Python 3.9 compatible; on 3.12 a 1.x release is available but untested here
+httpx==0.28.1
