@@ -20,8 +20,8 @@ def test_success_via_output_text_and_via_steps_with_unknown_usage_as_none():
     a = GeminiExtractor("K", transport=tr(resp={"output_text": ' {"a":1} '})).extract("s", "u")
     assert a.text == '{"a":1}' and a.input_tokens is None and a.output_tokens is None
     b = GeminiExtractor("K", transport=tr(resp={"steps": [{"content": [{"type": "text", "text": '{"b":'}, {"type": "text", "text": "2}"}]}],
-                                          "usage": {"input_tokens": 10, "output_tokens": 5}})).extract("s", "u")
-    assert b.text == '{"b":2}' and (b.input_tokens, b.output_tokens) == (10, 5) and b.model == "gemini-3.8-flash"
+                                          "usage": {"total_input_tokens": 10, "total_output_tokens": 5, "total_thought_tokens": 7}})).extract("s", "u")
+    assert b.text == '{"b":2}' and (b.input_tokens, b.output_tokens) == (10, 12) and b.model == "gemini-3.5-flash-lite"
 
 
 def test_key_only_in_header_no_tools_no_sampling_params():

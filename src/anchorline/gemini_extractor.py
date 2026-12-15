@@ -2,10 +2,11 @@
 
 Request/response shapes follow Google's current docs as summarised by a docs fetch on 15 Dec 2026 (Interactions API:
 POST /v1beta/interactions, key in the x-goog-api-key header, `system_instruction`, `input`, `generation_config`,
-`response_format`). That summary did NOT state the usage-token field names or finish/block fields, so:
-- token counts are read defensively and are None (= UNKNOWN, never zero) unless found;
+`response_format`). VERIFIED by one live call on 15 Dec 2026: HTTP 200, `steps[].content[]` text, and
+`usage.total_input_tokens / total_output_tokens / total_thought_tokens`. Finish/block fields are still unseen, so:
+- token counts are None (= UNKNOWN, never zero) unless found;
 - a missing/empty text output is an error (retry), never a guess.
-UNVERIFIED until scripts/check_llm.py has run once with a real key. The key travels only in a header, never in a URL,
+The key travels only in a header, never in a URL,
 and is never logged. No tools are given to the model; temperature/top_p are not sent (newer models ignore them).
 Free-tier note: Google says free-tier content may be used to improve its products. We send only public SEC filing text.
 """
@@ -20,7 +21,7 @@ from typing import Any, Callable, Optional, Tuple
 
 from .extract import Extractor, ExtractorError, ExtractorReply
 
-DEFAULT_MODEL = "gemini-3.8-flash"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"  # gemini-3.8-flash returned 503 "high demand" on the first live check
 URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 Transport = Callable[[str, dict, bytes, float], Tuple[int, Any]]
 
@@ -31,7 +32,10 @@ def _urllib(url: str, headers: dict, body: bytes, timeout: float) -> Tuple[int, 
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, json.loads(r.read() or b"null")
     except urllib.error.HTTPError as e:
-        return e.code, None
+        try:
+            return e.code, json.loads(e.read() or b"null")  # error bodies are for diagnosis only; never put in exceptions
+        except ValueError:
+            return e.code, None
     except (urllib.error.URLError, socket.timeout, TimeoutError, ValueError) as e:
         raise OSError(type(e).__name__) from e
 
@@ -84,5 +88,6 @@ class GeminiExtractor(Extractor):
         text = _text(resp)
         if not text:
             raise ExtractorError("llm_empty")
-        return ExtractorReply(text, self.model, _tok(resp, "input_tokens", "prompt_token_count", "promptTokenCount", "total_input_tokens"),
-                              _tok(resp, "output_tokens", "candidates_token_count", "candidatesTokenCount", "total_output_tokens"))
+        out, thought = _tok(resp, "total_output_tokens", "output_tokens"), _tok(resp, "total_thought_tokens")
+        return ExtractorReply(text, self.model, _tok(resp, "total_input_tokens", "input_tokens"),
+                              None if out is None else out + (thought or 0))  # thinking tokens are billed as output

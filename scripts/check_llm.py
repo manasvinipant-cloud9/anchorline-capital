@@ -19,6 +19,8 @@ try:
 except Exception as e:
     print("FAILED:", e)
 r = cap.get("resp")
+if isinstance(r, dict) and "error" in r:
+    print("error body:", json.dumps(r["error"])[:400])
 print("http status:", cap.get("status"))
 if isinstance(r, dict):
     print("top-level keys:", sorted(r.keys()))
