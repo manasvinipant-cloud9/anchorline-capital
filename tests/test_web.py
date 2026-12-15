@@ -53,7 +53,8 @@ def test_status_has_no_secret_looking_fields():
 def test_web_is_read_only_and_never_imports_execution_code():
     app = create_app(Rig().store)
     for route in app.routes:
-        assert getattr(route, "methods", {"GET"}) <= {"GET", "HEAD"}, route.path
+        allowed = {"GET", "HEAD", "POST"} if route.path in ("/login", "/logout") else {"GET", "HEAD"}
+        assert getattr(route, "methods", {"GET"}) <= allowed, route.path  # only sign-in/out may POST; nothing can trade
     tree = ast.parse(pathlib.Path(webmod.__file__).read_text())
     imported = set()
     for n in ast.walk(tree):

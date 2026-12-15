@@ -1,5 +1,5 @@
 """Read-only web process: health, readiness and a status API. It never submits orders and
-imports no broker or execution code (enforced by a test). Dashboards arrive in Phase B."""
+imports no broker or execution code (enforced by a test). Dashboards live in dashboard.py."""
 from __future__ import annotations
 
 import os
@@ -11,12 +11,14 @@ from fastapi.responses import JSONResponse
 
 from . import calendar_xnys as cal
 from .clock import Clock, SystemClock
+from .dashboard import AuthConfig, install as install_dashboards
 from .sessions import pilot_sessions
 from .store import Store
 
 
 def create_app(store: Store, clock: Optional[Clock] = None, stale_after_s: int = 90,
-               lease_name: str = "trader", entries_enabled: bool = False) -> FastAPI:
+               lease_name: str = "trader", entries_enabled: bool = False,
+               auth: Optional[AuthConfig] = None) -> FastAPI:
     clock = clock or SystemClock()
     app = FastAPI(title="Anchorline pilot", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -66,10 +68,12 @@ def create_app(store: Store, clock: Optional[Clock] = None, stale_after_s: int =
             "market_open_now": cal.is_market_open(now),
         }
 
+    install_dashboards(app, store, clock, auth or AuthConfig({}), entries_enabled)  # no tokens => every dashboard is closed
     return app
 
 
 def app_factory() -> FastAPI:  # pragma: no cover - uvicorn --factory entrypoint
     from .config import load_settings
     s = load_settings()
-    return create_app(Store(s.database_url.replace("sqlite:///", "")), entries_enabled=s.entries_enabled)
+    return create_app(Store(s.database_url.replace("sqlite:///", "")), entries_enabled=s.entries_enabled,
+                      auth=AuthConfig.from_env(dict(os.environ)))
