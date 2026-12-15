@@ -1,8 +1,8 @@
 # Test results
 
-## 15 Dec 2026, Phase A steps 1-7, Phase B and Phase C
+## 15 Dec 2026, Phase A steps 1-7 and Phases B, C and D
 Command: `.venv/bin/pytest -q`
-Result: 365 passed, 0 failed (Python 3.9.6, local, fixed clocks, no network).
+Result: 397 passed, 0 failed (Python 3.9.6, local, fixed clocks, no network).
 Also run: `scripts/check_paper_readonly.py` with no keys -> REFUSED (exit 2), as intended.
 
 Known gaps: no policy-email application, acknowledgements, news or dashboard code yet; the SMTP/IMAP adapter (`ImapSmtpMailbox`) has never touched a real mailbox (PENDING); `Authentication-Results` parsing is tested only on hand-written headers in Gmail's format, not on real provider output. AlpacaPaper is tested only against a fake transport; no live paper call has been made, so field names are PENDING verification. Alpaca market-data quotes not built (exits fall back to last price).
@@ -56,3 +56,11 @@ Known gaps: no policy-email application, acknowledgements, news or dashboard cod
 - Learning cannot use a benchmark (no market-data adapter yet), so every outcome is stored as `benchmark: unavailable` and uses raw return. With 5 trading days and at most a handful of trades these weights are weak evidence; the multiplier stays neutral until 3 effective observations and is bounded 0.70-1.20.
 - Cost ledger: LLM tokens are recorded per call; amounts exist only if LLM_PRICE_* are set (else UNKNOWN with token counts). Hosting is not wired: no host chosen. Nothing is invented.
 - Stale-message ordering: emails are processed in arrival (UID) order. An old email arriving late would be applied as a new change; the Date header is not yet compared (PENDING).
+
+
+## Phase D notes
+- Red-team tests (`test_redteam.py`) found one real gap: inbound email subject text flowed into outgoing acknowledgement headers unsanitised (CR/LF header injection would have made sends fail or added headers). Fixed in `Outbox.enqueue` (control characters stripped; recipient must be exactly one plain address).
+- Mutation check, first pass: one mutant survived (final report ignoring a still-active local trade when the broker looked empty). Test added; the mutant now fails.
+- `scripts/secret_scan.py`: 72 files, 11 commits, 0 findings. Its own fake fixtures carry `# scan:allow`.
+- Clean-venv install and the Procfile web command were run once locally; the worker command was not run from the installed package.
+- Not tested: Python 3.12; any real provider; a real host.
