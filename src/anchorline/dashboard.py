@@ -28,7 +28,10 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from . import calendar_xnys as cal
 from .clock import Clock
+from .costs import daily_costs, describe_day
+from .learning import MIN_OBS, multiplier
 from .news_store import NewsRepo
+from .phasec_store import PhaseCRepo
 from .pilot import MISSED_SESSIONS
 from .sessions import pilot_sessions
 from .store import Store
@@ -312,7 +315,18 @@ def render_karthik(c: Dict[str, Any], store: Store, entries_enabled: bool) -> st
     q = store.quarantine_list()
     pos = "".join("<tr><td>%s</td><td>%s</td><td>%s</td></tr>" % (esc(p["symbol"]), esc(qty(D(p["qty"]))), esc(money(D(p["price"])))) for p in c["positions"]) \
         or '<tr><td colspan="3">No open positions.</td></tr>'
-    cost_rows = "".join("<tr><td>%s</td><td>UNKNOWN</td></tr>" % esc(s.date.strftime("%a %d %b")) for s in pilot_sessions(c["now"]))
+    cost_rows = "".join("<tr><td>%s</td><td>%s</td></tr>" % (esc(r["day"].strftime("%a %d %b")), esc(describe_day(r)))
+                        for r in daily_costs(store, [x.date for x in pilot_sessions(c["now"])]))
+    repo2 = PhaseCRepo(store)
+    pv = "".join("<tr><td>v%d</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
+        v["version"], esc(fts(v["effective_at"])), esc("; ".join("%s: %s to %s" % (k.replace("_", " "), a, b) for k, (a, b) in sorted(json.loads(v["changes_json"]).items())) or "initial defaults"),
+        esc(v["sender_evidence"])) for v in reversed(repo2.policy_versions()))
+    sw = "".join("<tr><td>%s</td><td>%.2f</td><td>%.2f</td><td>%s</td><td>%d</td></tr>" % (
+        esc(r["source_id"]), D(r["alpha"]) / (D(r["alpha"]) + D(r["beta"])), multiplier(D(r["alpha"]), D(r["beta"]), D(r["n_obs"])),
+        esc("%.1f" % D(r["n_obs"])), r["n_trades"]) for r in repo2.all_stats()) or '<tr><td colspan="5">No source has been scored from a closed trade yet; all weights are neutral (1.00).</td></tr>'
+    em = "".join("<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
+        esc(fts(e["received_at"])), esc(e["from_addr"] or "?"), esc(e["subject"]), esc(e["auth_status"]), esc(e["status"]))
+        for e in reversed(store.inbound_all()[-15:])) or '<tr><td colspan="5">No inbound email recorded.</td></tr>'
     tiles = "".join([tile("Portfolio value", esc(money(c["equity"]))), tile("Change since start", esc(smoney(c["pnl_total"])), cls_for(c["pnl_total"])),
                      tile("Return", esc(pct(c["ret_pct"])), cls_for(c["ret_pct"])), tile("Realized P&L", esc(smoney(c["realized"])), cls_for(c["realized"])),
                      tile("Completed trades (target 20)", esc(c["n_closed"])), tile("Open positions", esc(c["open_n"]))])
@@ -329,8 +343,15 @@ def render_karthik(c: Dict[str, Any], store: Store, entries_enabled: bool) -> st
             '<div class="card"><h2>Candidate funnel</h2><p>%s</p><div class="wrap"><table><caption class="small">Latest candidates not entered</caption><thead><tr>'
             '<th scope="col">Stock</th><th scope="col">Decision</th><th scope="col">Score</th><th scope="col">Reason</th><th scope="col">Link</th></tr></thead>'
             '<tbody>%s</tbody></table></div></div>' % (esc(funnel), crows) +
-            '<div class="card"><h2>Running cost per day</h2><p><strong>UNKNOWN, not zero.</strong> The cost ledger is not recorded yet, so no cost is claimed.</p>'
+            '<div class="card"><h2>Running cost per day</h2><p>Measured, estimated and unknown costs are kept apart. Unknown is never shown as zero.</p>'
             '<div class="wrap"><table><thead><tr><th scope="col">Session</th><th scope="col">Cost</th></tr></thead><tbody>%s</tbody></table></div></div>' % cost_rows +
+            '<div class="card"><h2>Policy versions</h2><div class="wrap"><table><thead><tr><th scope="col">Version</th><th scope="col">Effective</th><th scope="col">Change</th>'
+            '<th scope="col">Sender evidence</th></tr></thead><tbody>%s</tbody></table></div></div>' % pv +
+            '<div class="card"><h2>Source reliability (learning)</h2><p class="small">Small samples: weights stay neutral until 3 effective observations and are bounded 0.70 to 1.20.</p>'
+            '<div class="wrap"><table><thead><tr><th scope="col">Source</th><th scope="col">Reliability</th><th scope="col">Weight multiplier</th><th scope="col">Observations</th>'
+            '<th scope="col">Trades</th></tr></thead><tbody>%s</tbody></table></div></div>' % sw +
+            '<div class="card"><h2>Email audit</h2><p class="small">Message bodies are not shown.</p><div class="wrap"><table><thead><tr><th scope="col">Received</th><th scope="col">From</th>'
+            '<th scope="col">Subject</th><th scope="col">Authentication</th><th scope="col">Outcome</th></tr></thead><tbody>%s</tbody></table></div></div>' % em +
             '<div class="card"><h2>Pilot sessions</h2>%s</div>' % sessions_table(c["now"]) +
             '<div class="card"><h2>Incidents and quarantined positions</h2><p>Quarantined (unknown) positions: %d.</p><div class="wrap"><table><thead><tr>'
             '<th scope="col">When</th><th scope="col">Kind</th></tr></thead><tbody>%s</tbody></table></div></div>' % (len(q), irows))

@@ -30,7 +30,9 @@ QuoteFn = Callable[[str], Optional[Quote]]
 
 class SignalEngine:
     def __init__(self, store: Store, clock: Clock, extractor: Extractor, market: MarketFn,
-                 cfg: Optional[ScoringConfig] = None, reliability: Callable[[str], float] = lambda source_id: 1.0) -> None:
+                 cfg: Optional[ScoringConfig] = None, reliability: Callable[[str], float] = lambda source_id: 1.0,
+                 ledger=None, prices=None) -> None:
+        self.ledger, self.prices = ledger, prices
         self.store, self.clock, self.extractor, self.market = store, clock, extractor, market
         self.cfg, self.reliability, self.repo = cfg or ScoringConfig(), reliability, NewsRepo(store)
 
@@ -72,6 +74,10 @@ class SignalEngine:
         except ExtractorError as e:
             self.store.audit(now, "extractor_unavailable", None, cluster=c["id"], error=str(e)[:200])
             return self._retry_or_give_up(c, ev, "llm_unavailable")
+        if self.ledger is not None:  # cost is recorded per call whether or not the output is usable
+            from .costs import PriceTable
+            self.ledger.record_llm(reply.model, reply.input_tokens, reply.output_tokens, self.prices or PriceTable(),
+                                   ref="llm:cluster%d:attempt%d" % (c["id"], c["attempts"]))
         meta = dict(model=reply.model, input_tokens=reply.input_tokens, output_tokens=reply.output_tokens)
         try:
             ex = validate_extraction(reply.text, ev["title"], ev["body"])

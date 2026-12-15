@@ -76,7 +76,8 @@ class InboundPoller:
                 message_id=m.message_id, uid=raw.uid, from_addr=m.from_addr or "", from_display=m.from_display,
                 subject=m.subject[:200], received_at=now, auth_status=auth.status, auth_detail=",".join(auth.reasons),
                 classification=klass, status=status, flags=",".join(flags), body_hash=body_hash(m.text),
-                excerpt=m.text[:500], attachments=m.attachments)
+                excerpt=m.text[:500], attachments=m.attachments,
+                body=m.text[:4000] if status == "authenticated_pending_review" else None)
             if not added:
                 summary["duplicates"] += 1
             else:

@@ -10,6 +10,7 @@ from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 from .news_store import SCHEMA as NEWS_SCHEMA
+from .phasec_store import SCHEMA as PHASEC_SCHEMA
 
 ACTIVE_STATES = ("entry_pending", "open", "exit_pending", "unknown")
 TERMINAL_ORDER = ("filled", "canceled", "rejected", "expired", "failed")
@@ -78,7 +79,8 @@ CREATE TABLE IF NOT EXISTS inbound_email (
   message_id TEXT PRIMARY KEY, uid INTEGER, from_addr TEXT, from_display TEXT, subject TEXT,
   received_at TEXT NOT NULL, auth_status TEXT NOT NULL, auth_detail TEXT NOT NULL,
   classification TEXT NOT NULL, status TEXT NOT NULL, flags TEXT NOT NULL,
-  body_hash TEXT NOT NULL, excerpt TEXT NOT NULL, attachments INTEGER NOT NULL DEFAULT 0
+  body_hash TEXT NOT NULL, excerpt TEXT NOT NULL, attachments INTEGER NOT NULL DEFAULT 0,
+  body TEXT, detail TEXT
 );
 CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit_event
   BEGIN SELECT RAISE(ABORT, 'audit rows are immutable'); END;
@@ -97,6 +99,23 @@ def _s(v: Any) -> Any:
     return v
 
 
+class _Tx:
+    def __init__(self, store: "Store") -> None:
+        self.s = store
+
+    def __enter__(self):
+        self.s._lock.acquire()
+        self.s.conn.execute("BEGIN IMMEDIATE")
+        return self
+
+    def __exit__(self, et, ev, tb):
+        try:
+            self.s.conn.execute("COMMIT" if et is None else "ROLLBACK")
+        finally:
+            self.s._lock.release()
+        return False
+
+
 class Store:
     def __init__(self, path: str = ":memory:") -> None:
         self._lock = threading.RLock()
@@ -104,6 +123,11 @@ class Store:
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
         self.conn.executescript(NEWS_SCHEMA)
+        self.conn.executescript(PHASEC_SCHEMA)
+
+    def tx(self) -> _Tx:
+        """Atomic block: everything inside commits together or not at all."""
+        return _Tx(self)
 
     # ---- helpers ----------------------------------------------------------
     def _q(self, sql: str, args: Sequence = ()) -> List[Dict[str, Any]]:
@@ -293,6 +317,17 @@ class Store:
         cur = self._x("INSERT OR IGNORE INTO inbound_email(%s) VALUES (%s)" % (",".join(f), ",".join("?" * len(f))),
                       [_s(v) for v in f.values()])
         return cur.rowcount == 1
+
+    def inbound_update(self, message_id: str, **f: Any) -> None:
+        self._x("UPDATE inbound_email SET %s WHERE message_id=?" % ",".join("%s=?" % k for k in f),
+                [_s(v) for v in f.values()] + [message_id])
+
+    def inbound_by_status(self, status: str) -> List[Dict[str, Any]]:
+        return self._q("SELECT * FROM inbound_email WHERE status=? ORDER BY uid, message_id", (status,))
+
+    def inbound_get(self, message_id: str) -> Optional[Dict[str, Any]]:
+        r = self._q("SELECT * FROM inbound_email WHERE message_id=?", (message_id,))
+        return r[0] if r else None
 
     def inbound_all(self) -> List[Dict[str, Any]]:
         return self._q("SELECT * FROM inbound_email ORDER BY received_at, message_id")

@@ -213,6 +213,14 @@ def main() -> None:  # pragma: no cover - local entrypoint
                                  allow_faculty=env.get("MAIL_ALLOW_FACULTY", "false").lower() == "true")
     trust = TrustConfig(trusted_authserv_id=env.get("MAIL_TRUSTED_AUTHSERV_ID") or None)
     outbox = Outbox(store, clock, mailbox)
+    from .learning import LearningUpdater
+    from .policy_mail import PolicyManager, PolicyProcessor
+    mgr = PolicyManager(store, clock, settings.entries_enabled)
+    mgr.ensure_initial()
+    mgr.sync(risk)  # restart: reinstall the last persisted valid policy before anything runs
+    processor = PolicyProcessor(store, clock, mgr, risk, outbox, recipients, tm)
+    jobs.append(IntervalJob("policy", 30, processor.process_pending))
+    jobs.append(IntervalJob("learning", 120, LearningUpdater(store, clock).update_closed))
     jobs.append(IntervalJob("email_poll", 60, lambda: InboundPoller(store, clock, mailbox, trust).poll()))
     jobs.append(IntervalJob("outbox", 60, outbox.deliver_pending))
     jobs.append(TimedJob("daily_report", report_due_times(), make_report_handler(

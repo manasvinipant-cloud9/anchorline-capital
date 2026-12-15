@@ -1,8 +1,8 @@
 # Test results
 
-## 15 Dec 2026, Phase A steps 1-7 and Phase B
+## 15 Dec 2026, Phase A steps 1-7, Phase B and Phase C
 Command: `.venv/bin/pytest -q`
-Result: 291 passed, 0 failed (Python 3.9.6, local, fixed clocks, no network).
+Result: 365 passed, 0 failed (Python 3.9.6, local, fixed clocks, no network).
 Also run: `scripts/check_paper_readonly.py` with no keys -> REFUSED (exit 2), as intended.
 
 Known gaps: no policy-email application, acknowledgements, news or dashboard code yet; the SMTP/IMAP adapter (`ImapSmtpMailbox`) has never touched a real mailbox (PENDING); `Authentication-Results` parsing is tested only on hand-written headers in Gmail's format, not on real provider output. AlpacaPaper is tested only against a fake transport; no live paper call has been made, so field names are PENDING verification. Alpaca market-data quotes not built (exits fall back to last price).
@@ -24,6 +24,10 @@ Known gaps: no policy-email application, acknowledgements, news or dashboard cod
 | Step 7 mutation check: disabling the verbatim-evidence check, the URL probe, the score threshold or the private-IP block each makes the suite fail | n/a (guards confirmed load-bearing) | pass |
 | Phase B mutation check: removing the family-isolation check, the Karthik-role check, HTML escaping, the stale warning, login rate limiting or cookie expiry each makes tests fail | n/a | pass |
 | Visual check found "Realized P&amp;amp;L" double-escaped and clipped y-axis labels | Fixed; regression test added | pass |
+| Phase C parser bug: "Reduce the cap to 5" (no unit) and "Raise the cap to 15%" were not recognised as cap changes unless the sentence also said "position"/"stock" | Cap branch recognises "cap"/"ceiling" alone | pass |
+| Phase C parser bug: a subject line like "Cap change" (no value) raised a false clarification although the body was explicit | Subject lines are context only: they can carry a clear change, never raise a question | pass |
+| Phase C mutation check, first pass: two mutants survived (learning replay guard; ambiguity ignored when another change was valid) | Two tests added; both mutants now fail | pass |
+| Phase C mutation check: dropping the immutable-refusal rule, no-op dedupe, transaction, operator-only entries switch, neutral-until-3, pending-order revalidation or unknown-cost-as-zero each makes tests fail | n/a | pass |
 
 ## Local process check (manual, 15 Dec 2026, BROKER_MODE=fake, SQLite)
 - Started `python -m anchorline.worker` and `uvicorn anchorline.web:app_factory`: `/healthz` 200, `/readyz` 200, `/api/status` showed lease epoch 1, a fresh snapshot, the persisted `cycle` job, and 14 Dec as missed.
@@ -44,3 +48,11 @@ Known gaps: no policy-email application, acknowledgements, news or dashboard cod
 - Chart axis text is small at phone width; a table fallback is provided. No screen-reader testing was done (only markup review: roles, captions, scope, focus outlines, contrast chosen by hand).
 - Cost per day shows UNKNOWN until the Phase C cost ledger exists.
 - The family view is an illustrative equal 1/14 split, labelled as such; there are no real family balances.
+
+
+## Phase C notes
+- The policy-email parser is deterministic and rule-based (no LLM). It understands only the phrasings in `test_phase_c.py`; anything else becomes a clarification request. That is deliberate (a wrong guess would change the policy) but real emails may need rewording. Not tested against any real email from Karthik.
+- Acknowledgements go through the outbox to the TEST recipient unless MAIL_ALLOW_FACULTY=true. No real mail has been sent.
+- Learning cannot use a benchmark (no market-data adapter yet), so every outcome is stored as `benchmark: unavailable` and uses raw return. With 5 trading days and at most a handful of trades these weights are weak evidence; the multiplier stays neutral until 3 effective observations and is bounded 0.70-1.20.
+- Cost ledger: LLM tokens are recorded per call; amounts exist only if LLM_PRICE_* are set (else UNKNOWN with token counts). Hosting is not wired: no host chosen. Nothing is invented.
+- Stale-message ordering: emails are processed in arrival (UID) order. An old email arriving late would be applied as a new change; the Date header is not yet compared (PENDING).

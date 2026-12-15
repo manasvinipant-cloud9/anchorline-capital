@@ -147,7 +147,7 @@ def test_karthik_sees_every_trade_with_reason_link_and_unknown_cost():
     r, c = build(r)
     t = c.get("/karthik", headers=hdr(TK)).text
     assert "AAPL" in t and "Apple approved a buyback" in t and "priced in" in t
-    assert 'href="https://example.com/news/e1"' in t and "UNKNOWN, not zero" in t
+    assert 'href="https://example.com/news/e1"' in t and "UNKNOWN (no cost events recorded" in t and "never shown as zero" in t
     assert "Sell by close of 2026-12-17" in t
 
 
