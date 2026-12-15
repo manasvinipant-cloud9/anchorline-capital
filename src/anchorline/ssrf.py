@@ -129,11 +129,12 @@ class SafeFetcher:
         self.transport, self.resolver, self.allowed = transport, resolver, allowed_domains
         self.max_bytes, self.max_redirects, self.timeout = max_bytes, max_redirects, timeout
 
-    def fetch(self, url: str) -> FetchResult:
+    def fetch(self, url: str, max_bytes: Optional[int] = None) -> FetchResult:
+        limit = max_bytes or self.max_bytes
         cur = url
         for _ in range(self.max_redirects + 1):
             check_url(cur, self.resolver, self.allowed)
-            status, headers, body = self.transport(cur, self.timeout, self.max_bytes)
+            status, headers, body = self.transport(cur, self.timeout, limit)
             if status in (301, 302, 303, 307, 308):
                 loc = headers.get("location")
                 if not loc:
@@ -143,7 +144,7 @@ class SafeFetcher:
             ctype = headers.get("content-type", "").split(";")[0].strip().lower()
             if status == 200 and ctype not in ALLOWED_CONTENT:
                 raise UnsafeURL("content type not allowed")
-            return FetchResult(status, cur, ctype, body[: self.max_bytes], len(body) > self.max_bytes)
+            return FetchResult(status, cur, ctype, body[:limit], len(body) > limit)
         raise UnsafeURL("too many redirects")
 
     def probe(self, url: str) -> ProbeResult:

@@ -146,3 +146,17 @@ def test_error_text_never_contains_the_exception_message():
     with pytest.raises(ExtractorError) as e:
         AnthropicExtractor(FakeClient(exc=RuntimeError("sk-ant-SECRET-123"))).extract("s", "u")
     assert "SECRET" not in str(e.value)
+
+
+def test_large_index_is_fetched_with_a_bigger_limit_and_truncated_index_is_never_parsed():
+    r = Rig(et(12, 15, 9, 0))
+    seen = []
+    def t(url, timeout, max_bytes):
+        seen.append((url, max_bytes))
+        return sec_transport()(url, timeout, max_bytes)
+    s = src(r, t)
+    assert len(s.poll()) == 1 and seen[0][1] >= 8_000_000 and seen[1][1] < 8_000_000
+    def big(url, timeout, max_bytes):
+        return 200, {"content-type": "application/json"}, b"x" * (max_bytes + 1)
+    s2 = src(r, big)
+    assert s2.poll() == [] and s2.stats["index_too_large"] == 1

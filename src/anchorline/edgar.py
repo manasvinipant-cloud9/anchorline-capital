@@ -23,6 +23,7 @@ from .ssrf import SafeFetcher, UnsafeURL
 
 SEC_DOMAINS = ("sec.gov",)
 SOURCE_ID = "sec_edgar"
+INDEX_MAX_BYTES = 8_000_000  # JPMorgan's index alone exceeded 1 MB on 15 Dec 2026
 ITEM_LABELS = {"1.01": "material agreement", "1.02": "agreement terminated", "2.01": "acquisition or disposition",
                "2.02": "results of operations", "2.05": "exit costs", "2.06": "impairments", "3.01": "delisting notice",
                "4.02": "non-reliance on financials", "5.02": "officer or director change", "7.01": "Reg FD disclosure",
@@ -82,15 +83,18 @@ class EdgarSource:
     def _count(self, k: str) -> None:
         self.stats[k] = self.stats.get(k, 0) + 1
 
-    def _get(self, url: str) -> Optional[bytes]:
+    def _get(self, url: str, max_bytes: Optional[int] = None) -> Optional[bytes]:
         self.sleep(self.gap)
         try:
-            r = self.f.fetch(url)
+            r = self.f.fetch(url, max_bytes)
         except (UnsafeURL, OSError, ValueError):
             self._count("fetch_error")
             return None
         if r.status != 200:
             self._count("http_%d" % r.status)
+            return None
+        if r.truncated and max_bytes:  # a cut-off JSON index must never be parsed
+            self._count("index_too_large")
             return None
         return r.body
 
@@ -102,7 +106,7 @@ class EdgarSource:
         items: List[NewsItem] = []
         now = self.clock.now()
         for sym, (cik, name) in sorted(self.watch.items()):
-            raw = self._get("https://data.sec.gov/submissions/CIK%010d.json" % cik)
+            raw = self._get("https://data.sec.gov/submissions/CIK%010d.json" % cik, INDEX_MAX_BYTES)
             if raw is None:
                 continue
             try:

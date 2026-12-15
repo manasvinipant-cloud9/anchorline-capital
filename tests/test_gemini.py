@@ -2,6 +2,11 @@ import json
 
 import pytest
 
+
+@pytest.fixture(autouse=True)
+def _no_real_sleep(monkeypatch):
+    monkeypatch.setattr('anchorline.gemini_extractor.time.sleep', lambda s: None)
+
 from anchorline.extract import ExtractorError
 from anchorline.gemini_extractor import URL, GeminiExtractor
 
@@ -52,3 +57,19 @@ def test_missing_key_refuses_and_repr_hides_key(monkeypatch):
 def test_error_status_is_rejected_even_if_body_looks_like_success():
     with pytest.raises(ExtractorError, match="http_500"):
         GeminiExtractor("K", transport=tr(status=500, resp={"output_text": '{"claim":"x"}'})).extract("s", "u")
+
+
+def test_temporary_overload_is_retried_then_succeeds_or_gives_up():
+    seq = [(503, None), (429, None), (200, {"output_text": "{}"})]
+    def t(url, headers, body, timeout):
+        return seq.pop(0)
+    waits = []
+    assert GeminiExtractor("K", transport=t, sleep=waits.append).extract("s", "u").text == "{}" and waits == [2.0, 6.0]
+    with pytest.raises(ExtractorError, match="http_503"):
+        GeminiExtractor("K", transport=tr(status=503), sleep=lambda s: None).extract("s", "u")
+    n = []
+    def bad(url, headers, body, timeout):
+        n.append(1); return 400, None
+    with pytest.raises(ExtractorError, match="http_400"):
+        GeminiExtractor("K", transport=bad, sleep=lambda s: None).extract("s", "u")
+    assert len(n) == 1  # a real client error is not retried

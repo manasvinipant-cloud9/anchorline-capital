@@ -25,6 +25,6 @@ for name, secret, default in FIELDS:
     cur[name] = val or have
 fd = os.open(str(PATH), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 with os.fdopen(fd, "w") as f:
-    f.write("# Local only. Git-ignored. Never share.\n" + "".join("%s=%s\n" % kv for kv in cur.items()))
+    f.write("# Local only. Git-ignored. Never share.\n" + "".join(("%s=%s\n" if " " not in v else '%s="%s"\n') % (k, v.strip('"')) for k, v in cur.items()))
 os.chmod(str(PATH), 0o600)
 print("Saved %s (mode 600). Stored: %s" % (PATH.name, ", ".join(k + (" (set)" if cur[k] else " (EMPTY)") for k in cur)))

@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import socket
+import time
 import urllib.error
 import urllib.request
 from typing import Any, Callable, Optional, Tuple
@@ -64,12 +65,13 @@ def _tok(resp: Any, *names: str) -> Optional[int]:
 
 class GeminiExtractor(Extractor):
     def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None, transport: Transport = _urllib,
-                 max_output_tokens: int = 2000, timeout: float = 60.0) -> None:
+                 max_output_tokens: int = 2000, timeout: float = 60.0,
+                 backoff: Tuple[float, ...] = (2.0, 6.0), sleep: Optional[Callable[[float], None]] = None) -> None:
         self._key = api_key or os.environ.get("GEMINI_API_KEY") or ""
         if not self._key:
             raise ExtractorError("gemini_key_missing")
         self.model = model or os.environ.get("LLM_MODEL") or DEFAULT_MODEL
-        self._t, self._max, self._timeout = transport, max_output_tokens, timeout
+        self._t, self._max, self._timeout, self._backoff, self._sleep = transport, max_output_tokens, timeout, backoff, sleep or (lambda w: time.sleep(w))
 
     def __repr__(self) -> str:
         return "GeminiExtractor(model=%s)" % self.model
@@ -79,10 +81,15 @@ class GeminiExtractor(Extractor):
                            "generation_config": {"max_output_tokens": self._max},
                            "response_format": {"type": "text", "mime_type": "application/json"}}).encode()
         headers = {"x-goog-api-key": self._key, "Content-Type": "application/json", "User-Agent": "anchorline-pilot/0.1"}
-        try:
-            status, resp = self._t(URL, headers, body, self._timeout)
-        except Exception as e:
-            raise ExtractorError("llm_unavailable:%s" % type(e).__name__) from None
+        for wait in (0.0,) + tuple(self._backoff):  # temporary overload (429/5xx) is retried a couple of times
+            if wait:
+                self._sleep(wait)
+            try:
+                status, resp = self._t(URL, headers, body, self._timeout)
+            except Exception as e:
+                raise ExtractorError("llm_unavailable:%s" % type(e).__name__) from None
+            if status not in (429, 500, 502, 503, 504):
+                break
         if status != 200:
             raise ExtractorError("llm_http_%d" % status)
         text = _text(resp)

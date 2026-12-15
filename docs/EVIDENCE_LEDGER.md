@@ -20,13 +20,20 @@ Every claim below is either backed by a command you can re-run or is marked PEND
 | Market-data fields match the adapter | Snapshot/latest-quote/asset responses for AAPL: `latestQuote.ap/bp/t`, `latestTrade.p`, `prevDailyBar.c/v/vw`, assets `status/tradable/class` (feed=iex) |
 | IEX quotes are often unusable pre-open | Same run: MSFT/GOOGL/JPM quotes stamped 21:00 UTC (stale) with 9-10% spreads; NVDA/META/TSLA no valid quote. The risk engine's quote-age/spread limits therefore refuse those entries. During the session this should improve, but it is NOT verified, and the consolidated (SIP) feed may need a paid plan |
 
+## Observed live on 15 Dec 2026 (news path, read-only)
+| Claim | Evidence |
+|---|---|
+| EDGAR field names and company_tickers layout match the code | 8 watchlist tickers resolved to CIKs; 14-day poll parsed 7 real 8-K filings with public Archive URLs (item labels, acceptance times, 3-6k characters of text each) |
+| A real bug was found and fixed | JPMorgan's submissions index exceeded the 1 MB fetch limit and was truncated (unparseable). Index files now use an 8 MB limit and a truncated index is never parsed |
+| Gemini extraction works on a real filing | One NVIDIA 8-K: HTTP 200 after retrying a temporary 503; output passed the verbatim-evidence validator (`management`, `negative`, materiality 0.85). A negative event is correctly NOT bought (long-only). Quality across many filings is untested; the filing contents were read as given and not independently checked |
+
 ## PENDING (needs something I do not have or must not do)
 | Item | Why pending |
 |---|---|
 | Deployment, live dashboard URL, outside-device check | No host chosen; nothing deployed |
 | GitHub repository URL | No remote exists; nothing pushed |
 | Alpaca order placement and fills | Read-only connectivity is now VERIFIED (below). No order has ever been placed with the real adapter: submit/cancel/fill field handling is verified only against FakeBroker and recorded Alpaca-shaped fixtures |
-| Real news source and LLM provider | Chosen: SEC EDGAR 8-K filings (free, official, stable URLs) and an LLM behind a provider-neutral port: Gemini (`gemini-3.5-flash-lite`, the user's key; ONE live check on 15 Dec 2026 returned HTTP 200 with the expected shape and usage fields; `gemini-3.8-flash` returned 503 "high demand") or Claude (`LLM_PROVIDER=anthropic`). **EDGAR has not been called live; no real filing has been run through Gemini.** Gemini free-tier content may be used by Google to improve its products; only public SEC filing text is sent. EDGAR field names and `company_tickers.json` layout are from memory (the SEC pages do not list them); the SDK call was checked only for signature (`output_config` accepted by anthropic 0.125.0) and against a fake client |
+| Real news source and LLM provider | Chosen: SEC EDGAR 8-K filings (free, official, stable URLs) and an LLM behind a provider-neutral port: Gemini (`gemini-3.5-flash-lite`, the user's key; ONE live check on 15 Dec 2026 returned HTTP 200 with the expected shape and usage fields; `gemini-3.8-flash` returned 503 "high demand") or Claude (`LLM_PROVIDER=anthropic`). Gemini free-tier content may be used by Google to improve its products; only public SEC filing text is sent. EDGAR field names and `company_tickers.json` layout are from memory (the SEC pages do not list them); the SDK call was checked only for signature (`output_config` accepted by anthropic 0.125.0) and against a fake client |
 | Entries from news | `EntryEngine` is not wired into the worker and no market-data adapter exists, so the news path logs signals but cannot enter. 8-Ks are issuer disclosures, not independent news; one filing per event limits corroboration |
 | Real mailbox: send, receive, provider `Authentication-Results` format and `authserv-id` | No mailbox; header parsing tested on hand-written Gmail-style headers only |
 | Any real report, acknowledgement or order | None has been sent or placed. No email has been sent to the faculty address |
