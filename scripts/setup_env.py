@@ -11,6 +11,10 @@ FIELDS = [  # (name, secret?, default)
     ("ALPACA_BASE_URL", False, "https://paper-api.alpaca.markets"), ("ALPACA_PAPER", False, "true"),
     ("DATABASE_URL", False, "sqlite:///./local.db"), ("ENTRIES_ENABLED", False, "false"),
     ("LLM_PROVIDER", False, "gemini"), ("GEMINI_API_KEY", True, ""), ("SEC_USER_AGENT", False, ""),
+    ("MAIL_MODE", False, "imap_smtp"), ("MAIL_SMTP_HOST", False, "smtp.gmail.com"), ("MAIL_SMTP_PORT", False, "465"),
+    ("MAIL_IMAP_HOST", False, "imap.gmail.com"), ("MAIL_IMAP_PORT", False, "993"),
+    ("MAIL_USER", False, ""), ("MAIL_PASSWORD", True, ""), ("MAIL_FROM", False, ""),
+    ("MAIL_TEST_RECIPIENT", False, ""), ("MAIL_ALLOW_FACULTY", False, "false"),
 ]
 cur = {}
 if PATH.exists():
@@ -21,12 +25,15 @@ if PATH.exists():
 import re
 CHECK = {"ALPACA_KEY_ID": (re.compile(r"^PK[A-Z0-9]{8,}$"), "an Alpaca PAPER key id starts with PK (not AK, not AQ...)"),
          "ALPACA_SECRET_KEY": (re.compile(r"^[A-Za-z0-9]{30,}$"), "that does not look like an Alpaca secret (about 40 letters/digits)"),
+         "MAIL_PASSWORD": (re.compile(r"^[A-Za-z0-9]{16}$"), "a Gmail app password is 16 letters (spaces are removed for you); your normal password is NOT accepted"),
          "GEMINI_API_KEY": (re.compile(r"^(AIza|AQ\.)[A-Za-z0-9_\-.]{20,}$"), "a Gemini key starts with AIza or AQ.")}
 for name, secret, default in FIELDS:
     have = cur.get(name) or default
     prompt = "%s %s: " % (name, "(hidden; Enter keeps existing)" if secret and cur.get(name) else "(hidden)" if secret else "[%s]" % have)
     while True:
         val = (getpass.getpass(prompt) if secret else input(prompt)).strip()
+        if name == "MAIL_PASSWORD":
+            val = val.replace(" ", "")
         chk = CHECK.get(name)
         if val and chk and not chk[0].match(val):
             print("  Not accepted: %s. Nothing was stored. Try again (Enter keeps the existing value)." % chk[1])
