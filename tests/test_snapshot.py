@@ -111,7 +111,7 @@ def test_ingest_then_dashboard_end_to_end(tmp_path):
     login = run(call(h, "POST", "/login", b"token=" + TOKEN.encode(), {"content-type": "application/x-www-form-urlencoded"}))
     assert login.status_code == 303
     page = run(call(h, "GET", "/karthik", cookies=login.cookies))
-    assert page.status_code == 200 and "Snapshot view: published" in page.text and "SECRET" not in page.text
+    assert page.status_code == 200 and "Snapshot view: published" not in page.text and "SECRET" not in page.text
     wrong = run(call(h, "POST", "/login", b"token=" + (b"x" * 30), {"content-type": "application/x-www-form-urlencoded"}))
     assert wrong.status_code != 303 or "karthik" not in wrong.headers.get("location", "")
 

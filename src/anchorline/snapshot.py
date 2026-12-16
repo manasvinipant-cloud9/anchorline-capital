@@ -195,6 +195,8 @@ class SnapshotHost:
         age = datetime.now(timezone.utc) - self._published
         mins = int(age.total_seconds() // 60)
         stale = age > BANNER_STALE_AFTER
+        if not stale:
+            return ""  # a fresh snapshot needs no banner; only the stale warning is shown
         style = "background:#fde8e8;color:#8a1c1c" if stale else "background:#eef3fb;color:#27415f"
         msg = ("DATA IS STALE: the trading computer has not published for %d min; figures below are from %s UTC." % (mins, self._published.strftime("%d %b %H:%M"))
                if stale else "Snapshot view: published %s UTC (%d min ago). Updates about every 5 minutes." % (self._published.strftime("%d %b %H:%M"), mins))

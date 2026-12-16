@@ -87,10 +87,6 @@ class Ctx:
         out = [alert("info", "Paper-trading pilot.", "Pretend money in an Alpaca paper account. Learning exercise, not investment advice. Data as of %s." % (fts(c["snap"]["ts"]) if c["snap"] else "no data yet"))]
         for s in c["stale"]:
             out.append(alert("warn", "Warning:", s, "alert"))
-        if not self.entries:
-            out.append(alert("warn", "New entries are switched off.", "The system will not open positions until it is enabled; exits still run."))
-        for d, why in sorted(MISSED_SESSIONS.items()):
-            out.append(alert("info", "%s: missed session" % d.strftime("%a %d %b %Y"), "(%s). No activity is recorded or backdated." % why))
         return "".join(out)
 
 

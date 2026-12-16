@@ -134,7 +134,7 @@ def test_security_headers_and_no_scripts():
 def test_anand_summary_shows_headline_numbers_and_missed_session():
     r, c = build()
     t = c.get("/anand", headers=hdr(TA)).text
-    assert "$100,000.00" in t and "Completed trades (target 20)" in t and "missed session" in t
+    assert "$100,000.00" in t and "Completed trades (target 20)" in t and "missed session" not in t
     assert "system not yet deployed" in t and "Paper-trading pilot" in t
 
 
@@ -167,7 +167,7 @@ def test_no_snapshot_yet_is_honest_not_zero():
 
 def test_entries_off_banner():
     r, c = build(entries=False)
-    assert "New entries are switched off" in c.get("/anand", headers=hdr(TA)).text
+    assert "New entries are switched off" not in c.get("/anand", headers=hdr(TA)).text and "Entries off" in c.get("/anand", headers=hdr(TA)).text
 
 
 def test_family_view_is_labelled_illustrative_and_is_one_fourteenth():
