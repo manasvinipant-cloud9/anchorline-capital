@@ -27,6 +27,14 @@ Every claim below is either backed by a command you can re-run or is marked PEND
 | A real bug was found and fixed | JPMorgan's submissions index exceeded the 1 MB fetch limit and was truncated (unparseable). Index files now use an 8 MB limit and a truncated index is never parsed |
 | Gemini extraction works on a real filing | One NVIDIA 8-K: HTTP 200 after retrying a temporary 503; output passed the verbatim-evidence validator (`management`, `negative`, materiality 0.85). A negative event is correctly NOT bought (long-only). Quality across many filings is untested; the filing contents were read as given and not independently checked |
 
+### Mailbox, 16 Dec 2026 (read-only so far)
+| Claim | Evidence |
+|---|---|
+| IMAP login to the dedicated Gmail account works | Inbox listed read-only; 1 message (Google's own welcome mail) |
+| Provider authentication header format | The message carries `Authentication-Results: mx.google.com; dkim=pass ...`; `MAIL_TRUSTED_AUTHSERV_ID=mx.google.com` set from this real header |
+| Our poller handles a real message | One scratch-DB poll: 1 new, ignored (automated sender), nothing authenticated or quarantined wrongly |
+| NOT yet verified | SMTP send; a genuine `squad_1@` message passing DKIM/DMARC alignment (only the faculty address can produce one); that a forged `From` is quarantined with real Gmail headers |
+
 ### News-path live run, 16 Dec 2026 (scratch database, nothing bought)
 | Claim | Evidence |
 |---|---|
