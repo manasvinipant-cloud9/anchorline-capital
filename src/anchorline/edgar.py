@@ -28,6 +28,8 @@ ITEM_LABELS = {"1.01": "material agreement", "1.02": "agreement terminated", "2.
                "2.02": "results of operations", "2.05": "exit costs", "2.06": "impairments", "3.01": "delisting notice",
                "4.02": "non-reliance on financials", "5.02": "officer or director change", "7.01": "Reg FD disclosure",
                "8.01": "other events"}
+EXHIBIT_ITEMS = {"2.02", "7.01", "8.01", "1.01"}
+_EX99 = re.compile(r"(ex[-_]?99|exhibit99|d\d+dex99)", re.I)
 _ACC = re.compile(r"^\d{10}-\d{2}-\d{6}$")
 _DOC = re.compile(r"^[A-Za-z0-9._\-]{1,120}$")
 
@@ -73,9 +75,10 @@ def filing_url(cik: int, accession: str, doc: str) -> str:
 
 class EdgarSource:
     def __init__(self, fetcher: SafeFetcher, clock: Clock, watchlist: Dict[str, Tuple[int, str]], max_age_hours: int = 24,
-                 forms: Sequence[str] = ("8-K",), min_interval_s: float = 0.25,
+                 forms: Sequence[str] = ("8-K",), min_interval_s: float = 0.25, exhibits: bool = True,
                  sleep: Callable[[float], None] = time.sleep) -> None:
         self.f, self.clock, self.watch = fetcher, clock, watchlist
+        self.exhibits = exhibits
         self.max_age, self.forms, self.gap, self.sleep = timedelta(hours=max_age_hours), tuple(forms), min_interval_s, sleep
         self.seen: set = set()
         self.stats: Dict[str, int] = {}
@@ -97,6 +100,24 @@ class EdgarSource:
             self._count("index_too_large")
             return None
         return r.body
+
+    def _with_exhibits(self, cik: int, acc: str, main_doc: str, text: str, max_docs: int = 2) -> str:
+        """Append press-release exhibit text (EX-99.x) found via the filing folder's index.json (documented by the SEC)."""
+        raw = self._get("https://www.sec.gov/Archives/edgar/data/%d/%s/index.json" % (cik, acc.replace("-", "")))
+        try:
+            names = [i["name"] for i in json.loads(raw.decode("utf-8", "replace"))["directory"]["item"]] if raw else []
+        except (ValueError, KeyError, TypeError):
+            self._count("bad_folder_index")
+            return text
+        docs = [n for n in names if _EX99.search(n) and n != main_doc and n.lower().endswith((".htm", ".html"))][:max_docs]
+        for n in docs:
+            if not _DOC.match(n):
+                continue
+            b = self._get(filing_url(cik, acc, n))
+            if b:
+                text += "\n\n[Exhibit %s]\n%s" % (n, html_to_text(b.decode("utf-8", "replace")))
+                self._count("exhibits")
+        return text
 
     def assets(self) -> List[Asset]:
         """Watchlist as mapper assets. Tradability is ASSUMED here (PENDING: check against the broker's asset list)."""
@@ -135,6 +156,8 @@ class EdgarSource:
                 if body is None:
                     continue
                 text = html_to_text(body.decode("utf-8", "replace"))
+                if self.exhibits and any(x.strip() in EXHIBIT_ITEMS for x in its.split(",")):
+                    text = self._with_exhibits(cik, acc, doc, text)
                 if len(text) < 200:
                     self._count("too_short")
                     continue

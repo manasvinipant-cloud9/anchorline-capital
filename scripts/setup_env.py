@@ -18,10 +18,23 @@ if PATH.exists():
         if "=" in line and not line.startswith("#"):
             k, v = line.split("=", 1)
             cur[k] = v
+import re
+CHECK = {"ALPACA_KEY_ID": (re.compile(r"^PK[A-Z0-9]{8,}$"), "an Alpaca PAPER key id starts with PK (not AK, not AQ...)"),
+         "ALPACA_SECRET_KEY": (re.compile(r"^[A-Za-z0-9]{30,}$"), "that does not look like an Alpaca secret (about 40 letters/digits)"),
+         "GEMINI_API_KEY": (re.compile(r"^(AIza|AQ\.)[A-Za-z0-9_\-.]{20,}$"), "a Gemini key starts with AIza or AQ.")}
 for name, secret, default in FIELDS:
     have = cur.get(name) or default
     prompt = "%s %s: " % (name, "(hidden; Enter keeps existing)" if secret and cur.get(name) else "(hidden)" if secret else "[%s]" % have)
-    val = (getpass.getpass(prompt) if secret else input(prompt)).strip()
+    while True:
+        val = (getpass.getpass(prompt) if secret else input(prompt)).strip()
+        chk = CHECK.get(name)
+        if val and chk and not chk[0].match(val):
+            print("  Not accepted: %s. Nothing was stored. Try again (Enter keeps the existing value)." % chk[1])
+            continue
+        if not val and chk and have and not chk[0].match(have):
+            print("  The existing value is not valid for this field. Paste the right one.")
+            continue
+        break
     cur[name] = val or have
 fd = os.open(str(PATH), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 with os.fdopen(fd, "w") as f:

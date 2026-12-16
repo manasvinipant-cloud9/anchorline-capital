@@ -39,7 +39,7 @@ class AlpacaMarketData:
     def _get(self, url: str) -> Optional[dict]:
         assert_host_allowed(url)
         status, payload = self._t("GET", url, self._h, None, self._timeout)
-        return payload if status == 200 and isinstance(payload, dict) else None
+        return payload if status == 200 and isinstance(payload, (dict, list)) else None
 
     def snapshot(self, symbol: str) -> Optional[dict]:
         t = self._now()
@@ -81,7 +81,18 @@ class AlpacaMarketData:
             a = self._get("%s/v2/assets/%s" % (PAPER, symbol.upper()))
         except Exception:
             return False
-        return bool(a and a.get("tradable") and a.get("status") == "active" and a.get("class") == "us_equity")
+        return bool(isinstance(a, dict) and a.get("tradable") and a.get("status") == "active" and a.get("class") == "us_equity")
+
+
+def tradable_universe(md: "AlpacaMarketData", exchanges: Tuple[str, ...] = ("NASDAQ", "NYSE")) -> list:
+    """Active, tradable US equities on the given exchanges (one call). Used to map issuer names to tickers."""
+    from .news import Asset
+    try:
+        rows = md._get("%s/v2/assets?status=active&asset_class=us_equity" % PAPER)
+    except Exception:
+        return []
+    rows = rows if isinstance(rows, list) else []
+    return [Asset(r["symbol"], r["name"], True) for r in rows if isinstance(r, dict) and r.get("tradable") and r.get("exchange") in exchanges and r.get("symbol") and r.get("name")]
 
 
 def day_start_equity(store: Store, clock: Clock) -> Callable[[], Optional[Decimal]]:

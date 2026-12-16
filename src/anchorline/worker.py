@@ -256,6 +256,15 @@ def main() -> None:  # pragma: no cover - local entrypoint
         if md is not None:  # only tradable, active US equities stay on the watchlist
             watch = {k: v for k, v in watch.items() if md.asset_tradable(k)}
         source = EdgarSource(fetcher, clock, watch)
+        news_sources = [source]
+        if env.get("RSS_ENABLED", "true").lower() == "true" and md is not None:
+            from .alpaca_data import tradable_universe
+            from .rss_source import RssSource
+            universe = tradable_universe(md)
+            rss_fetcher = SafeFetcher(make_urllib_transport(env.get("RSS_USER_AGENT", "Mozilla/5.0 (compatible; AnchorlinePilot research)")),
+                                      allowed_domains=("prnewswire.com",), max_bytes=3_000_000)
+            news_sources.append(RssSource(rss_fetcher, clock, universe))
+            print("RSS: PR Newswire issuer releases ON; universe=%d tradable NASDAQ/NYSE names" % len(universe))
         engine = SignalEngine(store, clock, (GeminiExtractor() if provider == "gemini" else AnthropicExtractor()), md.context if md else (lambda sym: None),
                               ledger=CostLedger(store, clock), prices=PriceTable.from_env(dict(env)))
         if md is not None:
@@ -263,7 +272,7 @@ def main() -> None:  # pragma: no cover - local entrypoint
             from .pipeline import EntryEngine
             entry = EntryEngine(store, clock, tm, risk, quotes, fetcher, day_start_equity(store, clock))
             jobs.append(IntervalJob("entries", 60, lambda: "entries=%d" % len(entry.enter_best())))
-        jobs.append(IntervalJob("news_poll", 300, make_news_poll(store, clock, source)))
+        jobs.append(IntervalJob("news_poll", 300, make_news_poll(store, clock, news_sources)))
         jobs.append(IntervalJob("signals", 120, make_signal_job(engine)))
         print("news path ON: EDGAR 8-K for %s; entries job %s (and only if entries_enabled=true)" % (",".join(sorted(watch)), "ON" if md else "OFF (fake broker)"))
     stop = threading.Event()

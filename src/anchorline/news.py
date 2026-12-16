@@ -14,7 +14,7 @@ from .store import Store
 
 _TRACKING = re.compile(r"^(utm_.*|fbclid|gclid|mc_cid|mc_eid|ref|ref_src|cmpid|igshid)$", re.I)
 _SUFFIX = re.compile(r"\b(inc|incorporated|corp|corporation|co|company|ltd|limited|plc|holdings|holding|group|"
-                     r"class [abc]|common stock|ordinary shares|the|llc|nv|sa|ag)\b")
+                     r"class [abc]|common stock|capital stock|ordinary shares|the|llc|nv|sa|ag)\b")
 _STOP = {"the", "and", "for", "with", "from", "that", "this", "its", "has", "have", "will", "into", "over", "after",
          "says", "said", "new", "inc", "corp"}
 _INJECTION = re.compile(r"(ignore|disregard|forget)\s+(all\s+|any\s+|your\s+|the\s+|previous\s+|prior\s+)*"
