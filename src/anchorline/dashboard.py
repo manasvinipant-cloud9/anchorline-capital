@@ -35,6 +35,8 @@ from .phasec_store import PhaseCRepo
 from .pilot import MISSED_SESSIONS
 from .sessions import pilot_sessions
 from .store import Store
+from .ui_pages import (Ctx, overview_anand, overview_family, overview_karthik, page_candidate, page_decisions, page_market, page_news,
+                       page_portfolio, page_position, page_risk, page_system)
 
 D = Decimal
 START_EQUITY = D("100000")
@@ -106,37 +108,7 @@ class AuthConfig:
 # ---------------------------------------------------------------------------------------------
 # data
 # ---------------------------------------------------------------------------------------------
-def esc(x: Any) -> str:
-    return html.escape("" if x is None else str(x), quote=True)
-
-
-def money(v: Optional[Decimal]) -> str:
-    return "n/a" if v is None else ("-" if v < 0 else "") + "${:,.2f}".format(abs(v))
-
-
-def smoney(v: Optional[Decimal]) -> str:
-    return "n/a" if v is None else ("+" if v > 0 else "") + money(v)
-
-
-def pct(v: Optional[Decimal]) -> str:
-    return "n/a" if v is None else "{:+.2f}%".format(v)
-
-
-def qty(q: Decimal) -> str:
-    return str(int(q)) if q == q.to_integral_value() else format(q.normalize(), "f")
-
-
-def fts(s: Optional[str]) -> str:
-    if not s:
-        return ""
-    return datetime.fromisoformat(s).astimezone(cal.NY).strftime("%a %d %b %H:%M ET")
-
-
-def safe_link(url: str) -> str:
-    u = esc(url)
-    if url.lower().startswith("https://"):
-        return '<a href="%s" rel="noopener noreferrer nofollow" target="_blank">%s</a>' % (u, u)
-    return u + " (not a verified https link)"
+from .ui_kit import CSS, esc, fts, money, pct, qty, safe_link, smoney  # noqa: E402,F401  (single source of truth)
 
 
 def collect(store: Store, now: datetime) -> Dict[str, Any]:
@@ -182,210 +154,19 @@ def collect(store: Store, now: datetime) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------------------------
-# rendering
+# rendering: the redesigned pages live in ui_pages.py; this file keeps auth, routing and data collection
 # ---------------------------------------------------------------------------------------------
-CSS = """
-:root{--bg:#f6f7f9;--card:#fff;--ink:#14181f;--mute:#4b5563;--line:#d5dae1;--accent:#0b5cad;--warn:#8a4b00;--warnbg:#fff4e0;--bad:#9b1c1c;--good:#146c2e}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
-header,main{max-width:1100px;margin:0 auto;padding:12px 16px}header{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
-h1{font-size:1.3rem;margin:0}h2{font-size:1.1rem;margin:0 0 8px}.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}.grid .card{margin:0}
-.k{color:var(--mute);font-size:.85rem}.v{font-size:1.4rem;font-weight:650}.good{color:var(--good)}.bad{color:var(--bad)}
-.banner{border:1px solid #e0b36a;background:var(--warnbg);color:var(--warn);border-radius:10px;padding:10px 14px;margin-bottom:12px}
-.note{border-left:4px solid var(--accent);background:#eef5fc;padding:8px 12px;margin-bottom:12px;border-radius:4px}
-.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{background:#eef1f5}a{color:var(--accent)}a:focus,button:focus,input:focus,summary:focus{outline:3px solid #f5a623;outline-offset:2px}
-nav a{margin-right:12px}input,button{font:inherit;padding:8px 10px;border:1px solid #8a94a3;border-radius:6px}button{background:var(--accent);color:#fff;border-color:var(--accent);cursor:pointer}
-svg{width:100%;height:auto;display:block}.small{font-size:.85rem;color:var(--mute)}details{margin-top:8px}
-@media (max-width:600px){.v{font-size:1.2rem}table{font-size:.85rem}}
-"""
-
-
 def page(title: str, body: str, nav: str = "") -> str:
+    """Minimal standalone page (sign-in, access denied, errors). No navigation chrome, no scripts."""
     return ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-            "<title>%s</title><style>%s</style></head><body><header><h1>%s</h1><nav aria-label=\"Main\">%s</nav></header>"
-            "<main id=\"main\">%s</main></body></html>" % (esc(title), CSS, esc(title), nav, body))
+            "<title>%s \u2013 Anchorline Capital</title><style>%s</style></head><body><main id=\"main\" class=\"content\" style=\"max-width:560px;padding-top:8vh\">"
+            "<p class=\"brand\" style=\"color:var(--ink)\"><span class=\"mark\" aria-hidden=\"true\" style=\"color:#fff\">\u2693</span><span>Anchorline Capital<small style=\"color:var(--ink-3)\">Paper-trading pilot</small></span></p>"
+            "%s</main></body></html>" % (esc(title), CSS, body))
 
 
-def banners(c: Dict[str, Any], entries_enabled: bool) -> str:
-    out = ['<div class="note"><strong>Paper-trading pilot.</strong> Pretend money in an Alpaca paper account. '
-           'Learning exercise, not investment advice. Data as of %s.</div>' % esc(fts(c["snap"]["ts"]) if c["snap"] else "no data yet")]
-    for s in c["stale"]:
-        out.append('<div class="banner" role="alert"><strong>Warning:</strong> %s</div>' % esc(s))
-    if not entries_enabled:
-        out.append('<div class="banner"><strong>New entries are switched off.</strong> The system will not open positions until it is enabled; exits still run.</div>')
-    for d, why in sorted(MISSED_SESSIONS.items()):
-        out.append('<div class="note">%s: <strong>missed session</strong> (%s). No activity is recorded or backdated.</div>' % (esc(d.strftime("%a %d %b %Y")), esc(why)))
-    return "".join(out)
-
-
-def tile(label: str, value: str, cls: str = "") -> str:
-    return '<div class="card"><div class="k">%s</div><div class="v %s">%s</div></div>' % (esc(label), cls, value)
-
-
-def cls_for(v: Optional[Decimal]) -> str:
-    return "" if v is None or v == 0 else ("good" if v > 0 else "bad")
-
-
-def chart(series: List[Tuple[datetime, Decimal]], scale: Decimal = D(1), label: str = "Portfolio value") -> str:
-    if len(series) < 2:
-        return '<p class="small">Not enough data yet to draw a chart (need at least two readings).</p>'
-    base = START_EQUITY * scale
-    vals = [v * scale for _, v in series]
-    lo, hi = min(vals + [base]), max(vals + [base])
-    span = (hi - lo) or D(1)
-    pad = span * D("0.08")
-    lo, hi = lo - pad, hi + pad
-    W, H, L, R, T, B = 640, 220, 84, 12, 10, 26
-    t0, t1 = series[0][0].timestamp(), series[-1][0].timestamp()
-    tspan = (t1 - t0) or 1
-
-    def X(ts: datetime) -> float:
-        return L + (ts.timestamp() - t0) / tspan * (W - L - R)
-
-    def Y(v: Decimal) -> float:
-        return T + float((hi - v) / (hi - lo)) * (H - T - B)
-    pts = " ".join("%.1f,%.1f" % (X(ts), Y(v * scale)) for ts, v in series)
-    summary = "%s from %s to %s; lowest %s, highest %s; starting value %s." % (
-        label, money(vals[0]), money(vals[-1]), money(min(vals)), money(max(vals)), money(base))
-    ticks = "".join('<text x="%d" y="%.1f" font-size="11" fill="#4b5563" text-anchor="end">%s</text>' % (L - 6, Y(v) + 4, esc(money(v)))
-                    for v in (lo + pad, (lo + hi) / 2, hi - pad))
-    first_lbl, last_lbl = fts(series[0][0].isoformat()), fts(series[-1][0].isoformat())
-    rows = "".join("<tr><td>%s</td><td>%s</td></tr>" % (esc(fts(ts.isoformat())), esc(money(v * scale)))
-                   for ts, v in series[:: max(1, len(series) // 30)])
-    return ('<svg viewBox="0 0 %d %d" role="img" aria-labelledby="ct cd"><title id="ct">%s over time</title><desc id="cd">%s</desc>'
-            '<line x1="%d" x2="%d" y1="%.1f" y2="%.1f" stroke="#6b7280" stroke-dasharray="5 4"/>'
-            '<text x="%d" y="%.1f" font-size="11" fill="#4b5563">start %s</text>%s'
-            '<polyline points="%s" fill="none" stroke="#0b5cad" stroke-width="2.5"/>'
-            '<text x="%d" y="%d" font-size="11" fill="#4b5563">%s</text><text x="%d" y="%d" font-size="11" fill="#4b5563" text-anchor="end">%s</text></svg>'
-            '<details><summary>Show the chart as a table</summary><div class="wrap"><table><caption class="small">%s</caption>'
-            '<thead><tr><th scope="col">Time</th><th scope="col">Value</th></tr></thead><tbody>%s</tbody></table></div></details>'
-            % (W, H, esc(label), esc(summary), L, W - R, Y(base), Y(base), L + 4, Y(base) - 4, esc(money(base)), ticks, pts,
-               L, H - 6, esc(first_lbl), W - R, H - 6, esc(last_lbl), esc(summary), rows))
-
-
-def sessions_table(now: datetime) -> str:
-    rows = "".join("<tr><td>%s</td><td>%s</td><td>%s</td></tr>" % (esc(s.date.strftime("%a %d %b")), esc(s.state.value), esc(s.reason or ""))
-                   for s in pilot_sessions(now))
-    return ('<div class="wrap"><table><caption class="small">Pilot sessions</caption><thead><tr><th scope="col">Session</th>'
-            '<th scope="col">State</th><th scope="col">Note</th></tr></thead><tbody>%s</tbody></table></div>' % rows)
-
-
-def render_anand(c: Dict[str, Any], entries_enabled: bool) -> str:
-    tiles = "".join([
-        tile("Portfolio value", esc(money(c["equity"]))),
-        tile("Change since start ($100,000)", esc(smoney(c["pnl_total"])), cls_for(c["pnl_total"])),
-        tile("Return", esc(pct(c["ret_pct"])), cls_for(c["ret_pct"])),
-        tile("Completed trades (target 20)", esc(c["n_closed"])),
-        tile("Open positions", esc(c["open_n"]))])
-    return (banners(c, entries_enabled) + '<div class="grid">%s</div><div class="card" style="margin-top:12px"><h2>Portfolio value</h2>%s</div>'
-            % (tiles, chart(c["series"])) + '<div class="card"><h2>Pilot sessions</h2>%s</div>' % sessions_table(c["now"]) +
-            '<p class="small">Realized profit/loss on closed trades: %s. Value changes also include open positions not yet sold. '
-            'Paper account only.</p>' % esc(smoney(c["realized"])))
-
-
-def trade_row(r: Dict[str, Any], full: bool) -> str:
-    t, sig = r["t"], r["sig"]
-    st = esc(t["state"].replace("_", " "))
-    base = ("<td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td>" % (
-        esc(t["symbol"]), st, esc(fts(t["entry_time"])), esc(qty(r["buy_qty"])),
-        esc(money(r["avg_buy"]) if r["avg_buy"] is not None else "n/a"),
-        esc(money(r["avg_sell"]) if r["avg_sell"] is not None else "-")))
-    pnl = '<td class="%s">%s</td>' % (cls_for(r["pnl"]), esc(smoney(r["pnl"]) if r["pnl"] is not None else "open"))
-    if not full:
-        return "<tr>" + base + pnl + "</tr>"
-    reason = ("<strong>%s</strong><br>Evidence: &ldquo;%s&rdquo;<br>Thesis: %s<br>Counter-thesis: %s<br>Score %s (threshold %s)" % (
-        esc(sig["claim"]), esc(sig["evidence_excerpt"]), esc(sig["thesis"]), esc(sig["counter_thesis"]), esc(sig["score"]),
-        esc(sig["threshold"]))) if sig else "No structured reason is recorded for this trade."
-    return ("<tr>" + base + pnl + "<td>%s<br><span class=\"small\">Sell by close of %s. Exit: %s</span></td><td>%s</td></tr>" % (
-        reason, esc(t["deadline_session"]), esc(t["exit_reason"] or t["close_reason"] or "-"), safe_link(t["event_ref"])))
-
-
-def render_karthik(c: Dict[str, Any], store: Store, entries_enabled: bool) -> str:
-    repo = NewsRepo(store)
-    f = repo.funnel(None)
-    head = ('<th scope="col">Stock</th><th scope="col">State</th><th scope="col">Entered</th><th scope="col">Qty</th>'
-            '<th scope="col">Avg buy</th><th scope="col">Avg sell</th><th scope="col">P&amp;L</th>')
-    trows = "".join(trade_row(r, True) for r in reversed(c["trades"])) or '<tr><td colspan="9">No trades yet. Nothing was bought or sold.</td></tr>'
-    cands = repo.signals()
-    rej = [s for s in cands if s["decision"] != "entered"][-15:]
-    crows = "".join("<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
-        esc(s["symbol"]), esc(s["decision"]), esc(s["score"] or ""), esc(s["reject_reason"] or s["last_gate"] or ""),
-        safe_link(s["url"])) for s in reversed(rej)) or '<tr><td colspan="5">No candidates logged yet.</td></tr>'
-    inc = store.incidents()[-10:]
-    irows = "".join("<tr><td>%s</td><td>%s</td></tr>" % (esc(fts(i["ts"])), esc(i["kind"])) for i in reversed(inc)) or \
-        '<tr><td colspan="2">No incidents recorded.</td></tr>'
-    q = store.quarantine_list()
-    pos = "".join("<tr><td>%s</td><td>%s</td><td>%s</td></tr>" % (esc(p["symbol"]), esc(qty(D(p["qty"]))), esc(money(D(p["price"])))) for p in c["positions"]) \
-        or '<tr><td colspan="3">No open positions.</td></tr>'
-    cost_rows = "".join("<tr><td>%s</td><td>%s</td></tr>" % (esc(r["day"].strftime("%a %d %b")), esc(describe_day(r)))
-                        for r in daily_costs(store, [x.date for x in pilot_sessions(c["now"])]))
-    repo2 = PhaseCRepo(store)
-    pv = "".join("<tr><td>v%d</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
-        v["version"], esc(fts(v["effective_at"])), esc("; ".join("%s: %s to %s" % (k.replace("_", " "), a, b) for k, (a, b) in sorted(json.loads(v["changes_json"]).items())) or "initial defaults"),
-        esc(v["sender_evidence"])) for v in reversed(repo2.policy_versions()))
-    sw = "".join("<tr><td>%s</td><td>%.2f</td><td>%.2f</td><td>%s</td><td>%d</td></tr>" % (
-        esc(r["source_id"]), D(r["alpha"]) / (D(r["alpha"]) + D(r["beta"])), multiplier(D(r["alpha"]), D(r["beta"]), D(r["n_obs"])),
-        esc("%.1f" % D(r["n_obs"])), r["n_trades"]) for r in repo2.all_stats()) or '<tr><td colspan="5">No source has been scored from a closed trade yet; all weights are neutral (1.00).</td></tr>'
-    em = "".join("<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
-        esc(fts(e["received_at"])), esc(e["from_addr"] or "?"), esc(e["subject"]), esc(e["auth_status"]), esc(e["status"]))
-        for e in reversed(store.inbound_all()[-15:])) or '<tr><td colspan="5">No inbound email recorded.</td></tr>'
-    tiles = "".join([tile("Portfolio value", esc(money(c["equity"]))), tile("Change since start", esc(smoney(c["pnl_total"])), cls_for(c["pnl_total"])),
-                     tile("Return", esc(pct(c["ret_pct"])), cls_for(c["ret_pct"])), tile("Realized P&L", esc(smoney(c["realized"])), cls_for(c["realized"])),
-                     tile("Completed trades (target 20)", esc(c["n_closed"])), tile("Open positions", esc(c["open_n"]))])
-    funnel = ("News items seen %d; accepted %d; scored %d; above threshold %d; entered %d." % (
-        f["ingested"], f["accepted"], f["signals"], f["candidates"], f["entered"]))
-    if f["ingested"] == 0:
-        funnel += " No news has arrived (or no news source is connected)."
-    return (banners(c, entries_enabled) + '<div class="grid">%s</div>' % tiles +
-            '<div class="card" style="margin-top:12px"><h2>Portfolio value</h2>%s</div>' % chart(c["series"]) +
-            '<div class="card"><h2>Every trade, with its reason and evidence</h2><div class="wrap"><table><thead><tr>%s<th scope="col">Why</th>'
-            '<th scope="col">News link</th></tr></thead><tbody>%s</tbody></table></div></div>' % (head, trows) +
-            '<div class="card"><h2>Open positions (latest snapshot)</h2><div class="wrap"><table><thead><tr><th scope="col">Stock</th><th scope="col">Qty</th>'
-            '<th scope="col">Price</th></tr></thead><tbody>%s</tbody></table></div></div>' % pos +
-            '<div class="card"><h2>Candidate funnel</h2><p>%s</p><div class="wrap"><table><caption class="small">Latest candidates not entered</caption><thead><tr>'
-            '<th scope="col">Stock</th><th scope="col">Decision</th><th scope="col">Score</th><th scope="col">Reason</th><th scope="col">Link</th></tr></thead>'
-            '<tbody>%s</tbody></table></div></div>' % (esc(funnel), crows) +
-            '<div class="card"><h2>Running cost per day</h2><p>Measured, estimated and unknown costs are kept apart. Unknown is never shown as zero.</p>'
-            '<div class="wrap"><table><thead><tr><th scope="col">Session</th><th scope="col">Cost</th></tr></thead><tbody>%s</tbody></table></div></div>' % cost_rows +
-            '<div class="card"><h2>Policy versions</h2><div class="wrap"><table><thead><tr><th scope="col">Version</th><th scope="col">Effective</th><th scope="col">Change</th>'
-            '<th scope="col">Sender evidence</th></tr></thead><tbody>%s</tbody></table></div></div>' % pv +
-            '<div class="card"><h2>Source reliability (learning)</h2><p class="small">Small samples: weights stay neutral until 3 effective observations and are bounded 0.70 to 1.20.</p>'
-            '<div class="wrap"><table><thead><tr><th scope="col">Source</th><th scope="col">Reliability</th><th scope="col">Weight multiplier</th><th scope="col">Observations</th>'
-            '<th scope="col">Trades</th></tr></thead><tbody>%s</tbody></table></div></div>' % sw +
-            '<div class="card"><h2>Email audit</h2><p class="small">Message bodies are not shown.</p><div class="wrap"><table><thead><tr><th scope="col">Received</th><th scope="col">From</th>'
-            '<th scope="col">Subject</th><th scope="col">Authentication</th><th scope="col">Outcome</th></tr></thead><tbody>%s</tbody></table></div></div>' % em +
-            '<div class="card"><h2>Pilot sessions</h2>%s</div>' % sessions_table(c["now"]) +
-            '<div class="card"><h2>Incidents and quarantined positions</h2><p>Quarantined (unknown) positions: %d.</p><div class="wrap"><table><thead><tr>'
-            '<th scope="col">When</th><th scope="col">Kind</th></tr></thead><tbody>%s</tbody></table></div></div>' % (len(q), irows))
-
-
-def render_family(c: Dict[str, Any], fid: str, entries_enabled: bool) -> str:
-    n = D(N_FAMILIES)
-    share = (c["equity"] / n) if c["equity"] is not None else None
-    start = START_EQUITY / n
-    chg = (share - start) if share is not None else None
-    head = ('<th scope="col">Stock</th><th scope="col">State</th><th scope="col">Entered</th><th scope="col">Qty (whole portfolio)</th>'
-            '<th scope="col">Avg buy</th><th scope="col">Avg sell</th><th scope="col">Family share of P&amp;L</th>')
-    rows = []
-    for r in reversed(c["trades"]):
-        r2 = dict(r)
-        r2["pnl"] = (r["pnl"] / n) if r["pnl"] is not None else None
-        rows.append(trade_row(r2, False))
-    tr = "".join(rows) or '<tr><td colspan="7">No trades yet. Nothing was bought or sold.</td></tr>'
-    tiles = "".join([tile("Illustrative share of portfolio", esc(money(share))), tile("Change since start (%s)" % money(start), esc(smoney(chg)), cls_for(chg)),
-                     tile("Return", esc(pct(c["ret_pct"])), cls_for(c["ret_pct"])), tile("Completed trades", esc(c["n_closed"]))])
-    return (banners(c, entries_enabled) +
-            '<div class="banner" role="note"><strong>Illustrative split.</strong> This view assumes the pilot portfolio is shared equally by the %d '
-            'families (1/%d each). It is <em>not</em> this family\'s actual balance or entitlement.</div>' % (N_FAMILIES, N_FAMILIES) +
-            '<div class="grid">%s</div>' % tiles +
-            '<div class="card" style="margin-top:12px"><h2>Family share over time</h2>%s</div>' % chart(c["series"], D(1) / n, "Illustrative family share") +
-            '<div class="card"><h2>Trades made for the pilot portfolio</h2><div class="wrap"><table><thead><tr>%s</tr></thead><tbody>%s</tbody></table></div></div>' % (head, tr))
-
-
-LOGIN = ('<div class="card" style="max-width:460px"><h2>Sign in</h2><p>Enter the access code you were given for this dashboard.</p>'
+LOGIN = ('<div class="card"><h1 style="font-size:1.2rem">Sign in</h1><p>Enter the access code you were given for this dashboard.</p>'
          '<form method="post" action="/login"><label for="t">Access code</label><br><input id="t" name="token" type="password" '
-         'autocomplete="off" required style="width:100%%"><p><button type="submit">Open dashboard</button></p>%s</form></div>')
+         'autocomplete="off" required style="width:100%%"><p><button class="btn" type="submit">Open dashboard</button></p>%s</form></div>')
 
 
 # ---------------------------------------------------------------------------------------------
@@ -423,16 +204,6 @@ def install(app: FastAPI, store: Store, clock: Clock, auth: AuthConfig, entries_
 
     def home_for(p: Principal) -> str:
         return {"karthik": "/karthik", "anand": "/anand"}.get(p.role) or "/family/%s" % p.family
-
-    def nav_for(p: Principal) -> str:
-        links = [("/karthik", "Full view")] if p.role == "karthik" else []
-        links += [("/anand", "Summary")] if p.role in ("karthik", "anand") else []
-        if p.role == "family":
-            links.append((home_for(p), "My family"))
-        elif p.role == "karthik":
-            links.append(("/family/f01", "Family view"))
-        return "".join('<a href="%s">%s</a>' % (h, esc(t)) for h, t in links) + \
-            '<form method="post" action="/logout" style="display:inline"><button type="submit">Sign out</button></form>'
 
     @app.get("/", response_class=HTMLResponse)
     def index(request: Request):
@@ -473,21 +244,40 @@ def install(app: FastAPI, store: Store, clock: Clock, auth: AuthConfig, entries_
         resp.delete_cookie(COOKIE, path="/")
         return resp
 
+    def ctx(p: Principal, family: Optional[str] = None) -> Ctx:
+        return Ctx(store, collect(store, clock.now()), clock.now(), entries_enabled, p.role, p.family or family)
+
+    def guarded(p: Principal, build) -> Response:
+        """Render a page; any internal failure becomes a calm 503 page (no stack trace, no internals)."""
+        try:
+            out = build(ctx(p))
+        except Exception:
+            return respond(page("Temporarily unavailable", '<div class="alert bad" role="alert"><span class="ic" aria-hidden="true"><span>!</span></span><div><strong>This page could not be built right now.</strong>'
+                                'The data store may be unavailable. Nothing was changed. Try again in a minute.</div></div><p><a href="%s">Back to your dashboard</a></p>' % esc(home_for(p))), 503)
+        return out if isinstance(out, Response) else respond(out)
+
+    def allowed(p: Optional[Principal], roles: Tuple[str, ...]) -> bool:
+        return p is not None and p.role in roles
+
+    def q_of(request: Request) -> Dict[str, str]:
+        return {k: v[:40] for k, v in list(request.query_params.items())[:12]}
+
+    def not_found(p: Principal) -> Response:
+        return respond(page("Not found", '<div class="card"><p>That record does not exist.</p><p><a href="%s">Back to your dashboard</a></p></div>' % esc(home_for(p))), 404)
+
     @app.get("/anand", response_class=HTMLResponse)
     def anand(request: Request):
         p = principal(request)
-        if p is None or p.role not in ("karthik", "anand"):
+        if not allowed(p, ("karthik", "anand")):
             return denied(p)
-        c = collect(store, clock.now())
-        return respond(page("Portfolio summary", render_anand(c, entries_enabled), nav_for(p)))
+        return guarded(p, lambda x: x.page("Executive summary", overview_anand(x), "anand" if p.role == "karthik" else "overview"))
 
     @app.get("/karthik", response_class=HTMLResponse)
     def karthik(request: Request):
         p = principal(request)
-        if p is None or p.role != "karthik":
+        if not allowed(p, ("karthik",)):
             return denied(p)
-        c = collect(store, clock.now())
-        return respond(page("Full view: trades, reasons and costs", render_karthik(c, store, entries_enabled), nav_for(p)))
+        return guarded(p, lambda x: x.page("Overview", overview_karthik(x), "overview"))
 
     @app.get("/family/{fid}", response_class=HTMLResponse)
     def family(fid: str, request: Request):
@@ -499,6 +289,67 @@ def install(app: FastAPI, store: Store, clock: Clock, auth: AuthConfig, entries_
         if p.role == "anand":
             return denied(p)
         if not FAMILY_RE.match(fid):
-            return respond(page("Not found", '<div class="card"><p>No such family view.</p></div>', nav_for(p)), 404)
-        c = collect(store, clock.now())
-        return respond(page("Family view (illustrative share)", render_family(c, fid, entries_enabled), nav_for(p)))
+            return respond(page("Not found", '<div class="card"><p>No such family view.</p></div>'), 404)
+        return guarded(p, lambda x: x.page("Family view (illustrative share)", overview_family(x, fid), "overview" if p.role == "family" else "family"))
+
+    @app.get("/portfolio", response_class=HTMLResponse)
+    def portfolio_page(request: Request):
+        p = principal(request)
+        if not allowed(p, ("karthik", "anand")):
+            return denied(p)
+        return guarded(p, lambda x: x.page("Portfolio", page_portfolio(x, q_of(request)), "portfolio"))
+
+    @app.get("/portfolio/position/{tid}", response_class=HTMLResponse)
+    def position_page(tid: str, request: Request):
+        p = principal(request)
+        if not allowed(p, ("karthik",)):
+            return denied(p)
+        if not tid.isdigit():
+            return not_found(p)
+        return guarded(p, lambda x: (lambda h: x.page("Position detail", h, "portfolio") if h else not_found(p))(page_position(x, int(tid))))
+
+    @app.get("/market", response_class=HTMLResponse)
+    def market_page(request: Request):
+        p = principal(request)
+        if not allowed(p, ("karthik",)):
+            return denied(p)
+        return guarded(p, lambda x: x.page("Market & News", page_market(x, q_of(request)), "market"))
+
+    @app.get("/market/news/{eid}", response_class=HTMLResponse)
+    def news_page(eid: str, request: Request):
+        p = principal(request)
+        if not allowed(p, ("karthik",)):
+            return denied(p)
+        if not eid.isdigit():
+            return not_found(p)
+        return guarded(p, lambda x: (lambda h: x.page("News item", h, "market") if h else not_found(p))(page_news(x, int(eid))))
+
+    @app.get("/decisions", response_class=HTMLResponse)
+    def decisions_page(request: Request):
+        p = principal(request)
+        if not allowed(p, ("karthik",)):
+            return denied(p)
+        return guarded(p, lambda x: x.page("AI Decisions", page_decisions(x, q_of(request)), "decisions"))
+
+    @app.get("/decisions/{sid}", response_class=HTMLResponse)
+    def decision_page(sid: str, request: Request):
+        p = principal(request)
+        if not allowed(p, ("karthik",)):
+            return denied(p)
+        if not sid.isdigit():
+            return not_found(p)
+        return guarded(p, lambda x: (lambda h: x.page("Decision record", h, "decisions") if h else not_found(p))(page_candidate(x, int(sid))))
+
+    @app.get("/risk", response_class=HTMLResponse)
+    def risk_page(request: Request):
+        p = principal(request)
+        if not allowed(p, ("karthik", "anand")):
+            return denied(p)
+        return guarded(p, lambda x: x.page("Risk & Compliance", page_risk(x), "risk"))
+
+    @app.get("/system", response_class=HTMLResponse)
+    def system_page(request: Request):
+        p = principal(request)
+        if not allowed(p, ("karthik", "anand")):
+            return denied(p)
+        return guarded(p, lambda x: x.page("System Monitor", page_system(x), "system"))
