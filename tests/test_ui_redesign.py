@@ -225,3 +225,13 @@ def test_status_strip_shows_entries_state_and_pipeline_uses_required_stage_names
     assert "Entries enabled" in html
     for name in ("News ingested", "Accepted", "Extracted", "Evidence verified", "Scored", "Threshold passed", "Risk approved", "Order intent", "Submitted", "Filled / rejected"):
         assert name in html, name
+
+
+def test_email_addresses_are_never_rendered_on_any_page():
+    from anchorline.ui_kit import esc
+    assert "@" not in esc("report:2026-12-15:someone@example.org:accepted")
+    assert "[email hidden]" in esc("a.b+c@sub.example.co")
+    r, c = build()
+    r.store.put_job_state("outbox", "report:2026-12-15:someone@example.org", "ok", 1, None, "report:2026-12-15:someone@example.org:accepted", r.clock.now())
+    for path in HOMES + SHARED + ["/market", "/decisions"]:
+        assert "someone@example.org" not in c.get(path, headers=hdr(TK)).text, path

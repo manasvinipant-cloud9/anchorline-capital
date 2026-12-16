@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html
 import math
+import re
 import urllib.parse
 from datetime import datetime
 from decimal import Decimal
@@ -22,8 +23,12 @@ D = Decimal
 # ---------------------------------------------------------------------------------------------
 # formatting (single source of truth; dashboard.py imports these)
 # ---------------------------------------------------------------------------------------------
+_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+
+
 def esc(x: Any) -> str:
-    return html.escape("" if x is None else str(x), quote=True)
+    """HTML-escape for display. Email addresses are never shown on any dashboard page (stored job keys and results can contain them)."""
+    return html.escape(_EMAIL.sub("[email hidden]", "" if x is None else str(x)), quote=True)
 
 
 def money(v: Optional[Decimal]) -> str:
