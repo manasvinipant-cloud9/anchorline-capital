@@ -27,6 +27,15 @@ Every claim below is either backed by a command you can re-run or is marked PEND
 | A real bug was found and fixed | JPMorgan's submissions index exceeded the 1 MB fetch limit and was truncated (unparseable). Index files now use an 8 MB limit and a truncated index is never parsed |
 | Gemini extraction works on a real filing | One NVIDIA 8-K: HTTP 200 after retrying a temporary 503; output passed the verbatim-evidence validator (`management`, `negative`, materiality 0.85). A negative event is correctly NOT bought (long-only). Quality across many filings is untested; the filing contents were read as given and not independently checked |
 
+### Hosted dashboard on Vercel, 16 Dec 2026
+| Claim | Evidence |
+|---|---|
+| Public link | https://anchorline-pilot-mesa-pers1.vercel.app (login page HTTP 200 without any Vercel account; Vercel Authentication switched off by the owner on 16 Dec) |
+| It shows live pilot data | The Mac uploads a signed, redacted copy of the worker database every 5 min; `/snapshot-status` reported `has_snapshot: true`; the Karthik page showed the snapshot banner and the $100,000 equity |
+| Role isolation on the live site | Each token opens only its own page (others 403); Karthik opens all three by design; a wrong token gets 401; no secret strings on the page |
+| Redaction | Email bodies, subjects, report bodies and recipients are removed before upload (tests; 8 guards mutation-checked) |
+| Known limits | Data is up to 5 min old and shows a red STALE banner if the Mac stops publishing for 15 min. The worker itself still runs on the user's Mac, not on Vercel. Checked from the same Mac and network only: opening it from a second device/network is PENDING. Free Blob tier allows ~2,000 uploads/month (about 288/day at this rate): stop the publisher after the pilot |
+
 ### Local run, 16 Dec 2026 (worker + web on the user's Mac, entries OFF)
 | Claim | Evidence |
 |---|---|

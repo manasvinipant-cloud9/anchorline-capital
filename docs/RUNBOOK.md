@@ -36,6 +36,13 @@ BROKER_MODE=fake .venv/bin/python -m anchorline.worker                          
 - [ ] Dashboard URL opens from a different device and network; wrong-role access is denied.
 - [ ] Only then switch to the faculty recipient (`MAIL_ALLOW_FACULTY=true`) and enable entries. Never send test mail to faculty.
 
+## Hosted dashboard (Vercel snapshot)
+Vercel cannot run the worker, so the worker's machine publishes a signed, redacted database copy every 5 minutes and Vercel serves the dashboards from it.
+- Vercel project env (sensitive): `DASH_TOKEN_*`, `DASH_SESSION_SECRET`, `INGEST_SECRET`; the Blob token is connected by Vercel. Deploy from `main`.
+- On the worker machine: `PUBLISH_URL=https://<project>.vercel.app/ingest` plus the same `INGEST_SECRET` (>= 32 chars) in the environment, then `python scripts/publish_snapshot.py` (standard library only).
+- `GET /snapshot-status` shows whether a snapshot exists and when it was published. A red banner on every page means the publisher has been silent for 15 minutes: check the worker machine.
+- Stop the publisher after the pilot (free Blob allows about 2,000 uploads a month).
+
 ## Kill switches (fast to slow)
 1. Set `ENTRIES_ENABLED=false` and restart the worker: no new entries; exits and reconciliation continue.
 2. Email "Pause new entries" (from the authorised sender) — same effect, versioned.

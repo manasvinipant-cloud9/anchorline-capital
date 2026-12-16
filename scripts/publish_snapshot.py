@@ -32,6 +32,17 @@ def once(url: str, secret: str, db: str, entries: bool) -> str:
         return "network error %s" % type(e).__name__
 
 
+def entries_flag(env_file: str, fallback: str) -> bool:
+    """Re-read ENTRIES_ENABLED from the local .env each round so a restart with a new value is reflected without restarting the publisher."""
+    try:
+        for line in open(env_file):
+            if line.startswith("ENTRIES_ENABLED="):
+                return line.split("=", 1)[1].strip().strip('"').lower() == "true"
+    except OSError:
+        pass
+    return fallback.lower() == "true"
+
+
 def main() -> None:
     env = os.environ
     url, secret = env.get("PUBLISH_URL", ""), env.get("INGEST_SECRET", "")
@@ -46,7 +57,7 @@ def main() -> None:
             day, n = today, 0
         if n < cap:
             n += 1
-            print(datetime.now(timezone.utc).isoformat(), once(url, secret, db, env.get("ENTRIES_ENABLED", "false").lower() == "true"), flush=True)
+            print(datetime.now(timezone.utc).isoformat(), once(url, secret, db, entries_flag(env.get("ENV_FILE", ".env"), env.get("ENTRIES_ENABLED", "false"))), flush=True)
         time.sleep(every)
 
 
