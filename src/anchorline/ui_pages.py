@@ -18,8 +18,8 @@ from .sessions import SessionState, pilot_sessions
 from .store import Store
 from .ui_kit import (
     D, PAL_HEX, dn, nw, alert, ago, chart_card, chip, cls_for, columns, data_table, deadline_timeline, decision_badge, donut, empty_state, error_state,
-    esc, freshness_indicator, fts, funnel_chart, hbars, legend, line_chart, meter, metric_card, money, page_head, pct, pct_plain, qty, safe_link,
-    shell, smoney, sort_items, stacked_bar, status_badge, timeline_dots)
+    esc, freshness_indicator, fts, funnel_chart, gauge, hbars, kpi_strip, legend, line_chart, meter, metric_card, money, page_head, pct, pct_plain, qty, safe_link,
+    seg_links, shell, smoney, sort_items, sparkline, stacked_bar, status_badge, timeline_dots)
 
 N_FAMILIES = 14
 STATE_KIND = {"open": "ok", "upcoming": "info", "closed": "idle", "missed": "bad", "not_a_session": "idle"}
@@ -28,14 +28,22 @@ STATE_KIND = {"open": "ok", "upcoming": "info", "closed": "idle", "missed": "bad
 class Ctx:
     """Everything a page needs, computed once per request."""
 
-    def __init__(self, store: Store, c: Dict[str, Any], now: datetime, entries_enabled: bool, role: str, family: Optional[str]) -> None:
+    def __init__(self, store: Store, c: Dict[str, Any], now: datetime, entries_enabled: bool, role: str, family: Optional[str], q: Optional[Dict[str, str]] = None) -> None:
         self.store, self.c, self.now, self.entries, self.role, self.family = store, c, now, entries_enabled, role, family
+        self.q = q or {}
         self.port = ud.portfolio(store, c, now)
         row = PhaseCRepo(store).active_policy_row(now)
         self.policy = policy_from_dict(json.loads(row["policy_json"]), row["version"], entries_enabled) if row else Policy(entries_enabled=entries_enabled)
         self.rk = ud.risk(store, self.port, now, self.policy)
         self.sys = ud.system(store, c, now, entries_enabled)
         self.mkt = ud.market_status(now)
+        self._rows: Optional[List[Dict[str, Any]]] = None
+
+    @property
+    def rows(self) -> List[Dict[str, Any]]:
+        if self._rows is None:
+            self._rows = ud.snapshot_rows(self.store)
+        return self._rows
 
     # ---- chrome ---------------------------------------------------------------------------
     def nav(self) -> List[Tuple[str, str, str]]:
@@ -46,18 +54,33 @@ class Ctx:
         return [("/karthik", "Overview", "overview"), ("/portfolio", "Portfolio", "portfolio"), ("/market", "Market & News", "market"), ("/decisions", "AI Decisions", "decisions"),
                 ("/risk", "Risk & Compliance", "risk"), ("/system", "System Monitor", "system"), ("/anand", "Executive summary", "anand"), ("/family/f01", "Family view", "family")]
 
+    def strip_kind(self) -> str:
+        s = self.sys
+        if s["snapshot"] == "failed" or s["worker"] == "failed" or s["snap_age"] is None:
+            return "dead"
+        if s["snapshot"] == "stale" or s["worker"] == "stale":
+            return "stale"
+        return ""
+
     def topbar(self) -> str:
         ist, et = cal.to_ist(self.now).strftime("%a %d %b %Y, %H:%M IST"), self.now.astimezone(cal.NY).strftime("%H:%M ET")
         mk = {"open": "ok", "pre": "info", "closed": "idle", "unknown": "idle"}[self.mkt[0]]
         s = self.sys
-        return ('<div class="clock"><strong>%s</strong> &middot; %s <span class="small">(data clock)</span></div><div class="chips">%s%s%s%s</div>' % (
-            esc(ist), esc(et), chip(mk, self.mkt[1]), chip("info", "Paper account – pretend money"),
-            freshness_indicator(s["snap_age"], "Snapshot", ud.SNAP_OK_S), status_badge(s["worker"], "Worker: " + {"operational": "Operational", "stale": "Stale", "failed": "Failed", "unknown": "Unknown"}[s["worker"]])))
+        sk = self.strip_kind()
+        live = ""
+        if sk == "dead":
+            live = '<span class="live">Not live: %s</span>' % ("no snapshot recorded" if s["snap_age"] is None else "data cannot be trusted")
+        elif sk == "stale":
+            live = '<span class="live">Not live: snapshot is %s old</span>' % esc(ago(s["snap_age"]).replace(" ago", "")) if s["snap_age"] is not None else ""
+        entries = chip("ok", "Entries enabled") if self.entries else chip("warn", "Entries off")
+        return ('<div class="clock"><strong>%s</strong> &middot; %s <span class="small">(data clock)</span> %s</div><div class="chips">%s%s%s%s%s</div>' % (
+            esc(ist), esc(et), live, chip(mk, self.mkt[1]), chip("info", "Paper account – pretend money"),
+            freshness_indicator(s["snap_age"], "Snapshot", ud.SNAP_OK_S), status_badge(s["worker"], "Worker: " + {"operational": "Operational", "stale": "Stale", "failed": "Failed", "unknown": "Unknown"}[s["worker"]]), entries))
 
     def page(self, title: str, body: str, active: str) -> str:
         who = {"karthik": "Karthik", "anand": "Anand", "family": "Family %s" % (self.family or "").upper()}[self.role]
         label = {"karthik": "Full operational view", "anand": "Executive summary", "family": "Simplified portfolio view"}[self.role]
-        return shell(title, self.banners() + body, self.nav(), active, who, label, self.topbar())
+        return shell(title, self.banners() + body, self.nav(), active, who, label, self.topbar(), strip_kind=self.strip_kind())
 
     def banners(self) -> str:
         c = self.c
@@ -71,29 +94,43 @@ class Ctx:
         return "".join(out)
 
 
-# ---------------------------------------------------------------------------------------------
-# shared blocks
-# ---------------------------------------------------------------------------------------------
+def _arrow(v: Optional[Decimal]) -> str:
+    return "" if v is None else ("▲ " if v > 0 else "▼ " if v < 0 else "● ")
+
+
 def kpis(x: Ctx) -> str:
-    p = x.port
+    p, rk = x.port, x.rk
+    rows = x.rows
     inv_pct = (p["invested"] / p["equity"] * 100) if (p["equity"] and p["invested"] is not None) else None
-    cards = [
-        metric_card("Portfolio equity", esc(money(p["equity"])), "Starting capital $100,000.00" if p["equity"] is not None else "No snapshot recorded yet"),
-        metric_card("Available cash", esc(money(p["cash"])), ("%s of equity" % pct_plain(x.rk["cash_pct"])) if x.rk["cash_pct"] is not None else ""),
-        metric_card("Invested capital", esc(money(p["invested"])), ("%s of equity" % pct_plain(inv_pct)) if inv_pct is not None else ""),
-        metric_card("Total return", esc(pct(p["total_return_pct"])), esc(smoney(p["total_pnl"])) + " since start", cls_for(p["total_return_pct"])),
-        metric_card("Realized P&L", esc(smoney(p["realised"])), "Closed trades only", cls_for(p["realised"])),
-        metric_card("Unrealized P&L", esc(smoney(p["unrealised"])) if p["unrealised"] is not None else "n/a", "Open positions, latest price" if p["unrealised"] is not None else "Unknown: a price or entry is missing", cls_for(p["unrealised"])),
-        metric_card("Open positions", esc(p["n_open"])),
-        metric_card("Completed trades (target 20)", esc(p["n_closed"]), "Target, not a promise"),
+    today = (p["equity"] - rk["day_start"]) if (p["equity"] is not None and rk["day_start"] is not None) else None
+    today_pct = (today / rk["day_start"] * 100) if (today is not None and rk["day_start"]) else None
+    eq_s, cash_s, inv_s = [r["equity"] for r in rows], [r["cash"] for r in rows], [ud.invested_of(r) for r in rows]
+    big = rk["max_weight"]
+    cells = [
+        {"label": "Portfolio equity", "value": esc(money(p["equity"])), "detail": esc("Started at $100,000.00" if p["equity"] is not None else "No snapshot recorded yet"), "spark": sparkline(eq_s, "Equity trend")},
+        {"label": "Today's P&L", "value": esc(smoney(today)) if today is not None else "n/a", "cls": cls_for(today),
+         "detail": esc("%s%s since the first reading today" % (_arrow(today), pct(today_pct))) if today is not None else "Unknown: no reading recorded today yet"},
+        {"label": "Overall P&L", "value": esc(smoney(p["total_pnl"])), "cls": cls_for(p["total_pnl"]),
+         "detail": esc("Realized P&L %s · unrealized %s" % (smoney(p["realised"]), smoney(p["unrealised"]) if p["unrealised"] is not None else "unknown"))},
+        {"label": "Total return", "value": esc(pct(p["total_return_pct"])), "cls": cls_for(p["total_return_pct"]), "detail": esc("%ssince start" % _arrow(p["total_pnl"]))},
+        {"label": "Available cash", "value": esc(money(p["cash"])), "detail": esc(("%s of equity" % pct_plain(rk["cash_pct"])) if rk["cash_pct"] is not None else ""), "spark": sparkline(cash_s, "Cash trend")},
+        {"label": "Invested capital", "value": esc(money(p["invested"])), "detail": esc(("%s of equity" % pct_plain(inv_pct)) if inv_pct is not None else ""), "spark": sparkline(inv_s, "Invested capital trend")},
+        {"label": "Open positions", "value": esc(p["n_open"]), "detail": esc(("Largest is %s of equity" % pct_plain(big)) if p["n_open"] and big is not None else "Nothing is held")},
+        {"label": "Completed trades (target 20)", "value": esc(p["n_closed"]), "detail": esc("%d of 20 · a target, not a promise" % p["n_closed"])},
     ]
-    return '<div class="grid g-kpi">%s</div>' % "".join(cards)
+    return kpi_strip(cells)
 
 
 def equity_card(x: Ctx, scale: Decimal = D(1), title: str = "Portfolio equity", base_label: str = "start", sub: str = "") -> str:
-    s = x.c["series"]
+    rows = x.rows
+    avail = ud.available_ranges(rows)
+    rng = x.q.get("range", "all")
+    if rng not in avail:
+        rng = "all"
+    pts = ud.equity_points(ud.window_rows(rows, rng))
+    ctl = seg_links([("?range=%s" % k, lab, k == rng) for k, lab in ud.RANGES if k in avail], "Time range") if len(avail) > 1 else ""
     note = sub or "Real snapshots only. History is short while the pilot is young; nothing is back-filled."
-    return chart_card(title, line_chart(s, ud.START_EQUITY, title, scale, base_label), note)
+    return chart_card(title, line_chart(pts, ud.START_EQUITY, title, scale, base_label), note, ctl)
 
 
 def cash_invested_card(x: Ctx) -> str:
@@ -178,29 +215,83 @@ def positions_table(x: Ctx, drill: bool) -> str:
 # ---------------------------------------------------------------------------------------------
 # OVERVIEW (role homes)
 # ---------------------------------------------------------------------------------------------
-def overview_karthik(x: Ctx) -> str:
-    c = x.c
+def _pipeline_status(e: Dict[str, Any], s: Optional[Dict[str, Any]]) -> str:
+    if e["status"] == "rejected":
+        return chip("bad", "Stopped at intake: " + (e["reject_reason"] or "rejected").replace("_", " "))
+    if not s:
+        return chip("info", "Accepted, awaiting AI analysis")
+    return chip("ok" if (s["decision"] or "") in ("candidate", "submitted", "filled", "entered") else "idle", "Entered AI pipeline")
+
+
+def news_list(x: Ctx, events: List[Dict[str, Any]], sigs: Dict[Any, Dict[str, Any]]) -> str:
+    if not events:
+        return empty_state("No news ingested yet", "Headlines appear here once the worker has fetched and stored them. Nothing is invented.")
+    out = []
+    for e in events:
+        s = sigs.get(e["id"])
+        body = (e["body"] or "").strip().replace("\n", " ")
+        summ = ('<p class="sm">%s</p>' % esc(body[:220] + ("…" if len(body) > 220 else ""))) if body else ""
+        tick = '<span class="ticker">%s</span>' % esc(e["symbol"]) if e["symbol"] else '<span class="tag">no ticker</span>'
+        out.append('<li><div class="meta">%s<span>%s</span><span>%s</span></div><a class="hl" href="/market/news/%d">%s</a>%s<div class="ft">%s%s<span>%s</span></div></li>' % (
+            tick, esc(e["publisher"] or e["source_id"]), nw(fts(e["published_at"])), e["id"], esc(e["title"]), summ,
+            _pipeline_status(e, s), _direction_chip(s) if s else "", safe_link(e["original_url"]) if e["original_url"] else ""))
+    return '<ul class="news">%s</ul>' % "".join(out)
+
+
+def decision_cards(x: Ctx, sigs: List[Dict[str, Any]], filled: Any) -> str:
+    if not sigs:
+        return empty_state("No candidates logged yet", "A candidate is created when the AI reads an accepted news item. None exist yet; nothing is invented.")
     repo = NewsRepo(x.store)
-    latest = sorted(repo.all_events(), key=lambda e: e["first_seen_at"], reverse=True)[:6]
-    news_rows = [('<a href="/market/news/%d">%s</a>' % (e["id"], esc(e["title"][:90])), '<span class="ticker">%s</span>' % esc(e["symbol"] or "–"), esc(e["source_id"]), nw(fts(e["published_at"])),
-                  chip("ok" if e["status"] == "accepted" else "idle", e["status"])) for e in latest]
-    cands = sorted(repo.signals(), key=lambda s: s["created_at"], reverse=True)[:6]
-    cand_rows = [('<a href="/decisions/%d"><span class="ticker">%s</span></a>' % (s["id"], esc(s["symbol"])), esc(s["score"] or "–"), decision_badge(ud.classify_signal(s, s["trade_id"] in ud.pipeline(x.store)["filled_trades"] if s["trade_id"] else False)),
-                  esc(s["reject_reason"] or s["last_gate"] or "")) for s in cands]
+    out = []
+    for s in sigs:
+        code = ud.classify_signal(s, s["trade_id"] in filled if s["trade_id"] else False)
+        try:
+            ev = repo.get_event(s["event_id"])
+        except Exception:
+            ev = None
+        reason = s["reject_reason"] or s["last_gate"] or ""
+        out.append('<div class="cand"><div class="ch"><a class="ticker" href="/decisions/%d">%s</a>%s<span class="small">%s &middot; %s</span><span class="sc">Score <strong>%s</strong> / threshold %s</span></div>'
+                   '<div class="hl">%s</div>%s%s%s<div class="why">%s %s</div></div>' % (
+                       s["id"], esc(s["symbol"]), decision_badge(code), esc((ev["publisher"] or ev["source_id"]) if ev else "source n/a"), nw(fts(s["published_at"])),
+                       esc(s["score"] or "not scored"), esc(s["threshold"] or "0.70"), esc((ev["title"] if ev else s["claim"]) or ""),
+                       ('<div class="ev"><strong>Evidence:</strong> &ldquo;%s&rdquo;</div>' % esc(s["evidence_excerpt"])) if s["evidence_excerpt"] else "",
+                       ('<div class="ev"><strong>Counter-argument:</strong> %s</div>' % esc(s["counter_thesis"])) if s["counter_thesis"] else "",
+                       "", ("<strong>Reason:</strong> " + esc(reason.replace("_", " "))) if reason else "", ("&middot; " + safe_link(s["url"])) if s["url"] else ""))
+    return "".join(out)
+
+
+def positions_mini(x: Ctx) -> str:
+    rows = []
+    for r in x.port["positions"]:
+        sym = ('<a class="ticker" href="/portfolio/position/%d">%s</a>' % (r["trade"]["id"], esc(r["symbol"]))) if x.role == "karthik" else '<span class="ticker">%s</span>' % esc(r["symbol"])
+        rows.append((sym, esc(money(r["mv"])), '<span class="%s">%s</span>' % (cls_for(r["upnl"]), esc(smoney(r["upnl"]))), esc(pct_plain(r["weight"], 1))))
+    return chart_card("Open positions", data_table([("", "Ticker", False), ("", "Value", True), ("", "Unrealized", True), ("", "Weight", True)], rows, "Open positions", "Nothing is held. The portfolio is entirely cash.") +
+                      ('<p class="small"><a href="/portfolio">All holdings</a></p>' if x.role != "family" else ""))
+
+
+def overview_karthik(x: Ctx) -> str:
+    repo = NewsRepo(x.store)
+    sigs = {s["event_id"]: s for s in repo.signals()}
+    latest = sorted(repo.all_events(), key=lambda e: e["first_seen_at"], reverse=True)[:5]
+    cands = sorted(repo.signals(), key=lambda s: s["created_at"], reverse=True)[:4]
+    filled = ud.pipeline(x.store)["filled_trades"]
     head = page_head("Overview", "Where the system stands right now: money, decisions, risk and reliability.")
-    top = '<div class="grid g-main">%s%s</div>' % (equity_card(x), attention_card(x))
-    mid = '<div class="grid g-2" style="margin-top:12px">%s%s</div>' % (cash_invested_card(x), allocation_card(x))
-    mid2 = '<div style="margin-top:12px">%s</div>' % funnel_card(x)
-    two = '<div class="grid g-2" style="margin-top:12px">%s%s</div>' % (
-        chart_card("Latest market news", data_table([("", "Headline", False), ("", "Ticker", False), ("", "Source", False), ("", "Published", False), ("", "Status", False)], news_rows, "Latest ingested items", "No news has been ingested yet.") + '<p><a href="/market">All news and filings</a></p>'),
-        chart_card("Recent candidate decisions", data_table([("", "Ticker", False), ("", "Score", True), ("", "Decision", False), ("", "Why", False)], cand_rows, "Latest candidates", "No candidates logged yet.") + '<p><a href="/decisions">All decisions</a></p>'))
+    top = '<div class="grid g-main mt">%s%s</div>' % (equity_card(x), positions_mini(x) + '<div class="mt">%s</div>' % attention_card(x))
+    mid = '<div class="grid g-side mt">%s%s</div>' % (funnel_card(x), '<div>%s<div class="mt">%s</div></div>' % (allocation_card(x), risk_snapshot_card(x)))
+    two = '<div class="grid g-2 mt">%s%s</div>' % (
+        chart_card("Latest news", news_list(x, latest, sigs) + '<p class="small"><a href="/market">All news and filings</a></p>', "Newest first. The badge shows whether the item entered the AI pipeline."),
+        chart_card("Recent AI decisions", decision_cards(x, cands, filled) + '<p class="small"><a href="/decisions">All decisions</a></p>', "Rejections are shown too; nothing is hidden."))
     deadl = chart_card("Upcoming holding deadlines", _deadline_body(x), "Entry session counts as day 1; the last holding session is day 3, capped at 18 Dec.")
-    risk_w = chart_card("Risk warnings", _risk_warnings(x) + '<p><a href="/risk">Open Risk &amp; Compliance</a></p>')
     inc = chart_card("Recent incidents", _incident_body(x, 5))
-    three = '<div class="grid g-3" style="margin-top:12px">%s%s%s</div>' % (deadl, risk_w, inc)
-    four = '<div class="grid g-2" style="margin-top:12px">%s%s</div>' % (activity_card(x), health_summary_card(x))
-    ledger = '<div style="margin-top:12px">%s</div>' % ledger_section(x)
-    return head + kpis(x) + '<div style="margin-top:12px"></div>' + top + mid + mid2 + two + three + four + ledger
+    three = '<div class="grid g-3 mt">%s%s%s</div>' % (deadl, activity_card(x), inc)
+    four = '<div class="grid g-2 mt">%s%s</div>' % (health_summary_card(x), cash_invested_card(x))
+    return head + kpis(x) + top + mid + two + three + four + '<div class="mt">%s</div>' % ledger_section(x)
+
+
+def risk_snapshot_card(x: Ctx) -> str:
+    rk, pol = x.rk, x.policy
+    body = (gauge("Largest position", rk["max_weight"], pol.max_position_pct, "max", scale_max=D(20)) + gauge("Cash reserve", rk["cash_pct"], pol.cash_reserve_pct, "min", scale_max=D(100)))
+    return chart_card("Risk limits at a glance", body + '<p class="small"><a href="/risk">Open Risk &amp; Compliance</a></p>')
 
 
 def _deadline_body(x: Ctx) -> str:
@@ -281,19 +372,19 @@ def overview_anand(x: Ctx) -> str:
     f = ud.pipeline(x.store)
     st = {s["label"]: s for s in f["stages"]}
     conv = '<p class="num"><strong>%d</strong> news items &rarr; <strong>%d</strong> analysed by AI &rarr; <strong>%d</strong> passed quality scoring &rarr; <strong>%d</strong> orders filled.</p>' % (
-        st["News ingested"]["n_in"], st["LLM extraction"]["n_pass"], st["Quality scoring (threshold 0.70)"]["n_pass"], st["Order filled"]["n_pass"])
+        st["News ingested"]["n_in"], st["Extracted"]["n_pass"], st["Threshold passed"]["n_pass"], st["Filled / rejected"]["n_pass"])
     conv_card = chart_card("Candidate conversion", conv + '<p class="small">Quality threshold is 0.70 and is never lowered to reach a trade target.</p>')
     risk_s = chart_card("Risk summary", _risk_warnings(x) + '<p><a href="/risk">Open Risk &amp; Compliance</a></p>')
     inc = chart_card("Important incidents", _incident_body(x, 5))
     pos = chart_card("Holdings", positions_table(x, drill=False) + '<p><a href="/portfolio">Open Portfolio</a></p>')
     trades = _trades_per_day_card(x)
-    body = (page_head("Executive summary", "Performance, allocation, trading activity and health, without the technical detail.") + kpis(x) + '<div style="margin-top:12px"></div>' +
+    body = (page_head("Executive summary", "Performance, allocation, trading activity and health, without the technical detail.") + kpis(x) + '<div class="mt"></div>' +
             '<div class="grid g-main">%s%s</div>' % (equity_card(x), attention_card(x)) +
-            '<div class="grid g-2" style="margin-top:12px">%s%s</div>' % (allocation_card(x), cash_invested_card(x)) +
-            '<div class="grid g-2" style="margin-top:12px">%s%s</div>' % (trades, conv_card) +
-            '<div style="margin-top:12px">%s</div>' % pos +
-            '<div class="grid g-3" style="margin-top:12px">%s%s%s</div>' % (risk_s, health_summary_card(x), inc) +
-            '<div style="margin-top:12px">%s</div>' % sessions_card(x) +
+            '<div class="grid g-2 mt">%s%s</div>' % (allocation_card(x), cash_invested_card(x)) +
+            '<div class="grid g-2 mt">%s%s</div>' % (trades, conv_card) +
+            '<div class="mt">%s</div>' % pos +
+            '<div class="grid g-3 mt">%s%s%s</div>' % (risk_s, health_summary_card(x), inc) +
+            '<div class="mt">%s</div>' % sessions_card(x) +
             '<p class="small">Realized profit/loss on closed trades: %s. Value changes also include open positions not yet sold. Paper account only.</p>' % esc(smoney(x.port["realised"])))
     return body
 
@@ -340,8 +431,8 @@ def overview_family(x: Ctx, fid: str) -> str:
                else "%d position(s) held; the largest is %s of the portfolio." % (len(p["positions"]), pct_plain(x.rk["max_weight"])) if p["positions"] else "No portfolio figures yet.")
     body = (page_head("Family view", "A simple picture of the pilot portfolio, divided equally for illustration.") + note + cards +
             '<div class="grid g-main" style="margin-top:12px">%s%s</div>' % (equity_card(x, D(1) / n, "Illustrative family share", "start", "Family share over time"), alloc) +
-            '<div class="grid g-2" style="margin-top:12px">%s%s</div>' % (holds, chart_card("In plain words", "<p>%s</p><p class='small'>Paper money in a practice account; this is not advice.</p>" % esc(insight))) +
-            '<div style="margin-top:12px">%s</div>' % trades)
+            '<div class="grid g-2 mt">%s%s</div>' % (holds, chart_card("In plain words", "<p>%s</p><p class='small'>Paper money in a practice account; this is not advice.</p>" % esc(insight))) +
+            '<div class="mt">%s</div>' % trades)
     return body
 
 
@@ -362,11 +453,11 @@ def page_portfolio(x: Ctx, q: Dict[str, str]) -> str:
     if p["unmanaged"]:
         unm = error_state("Broker positions without a recorded trade", "%s. These are quarantined and never traded." % ", ".join("%s x%s" % (u["symbol"], u["qty"]) for u in p["unmanaged"]))
     body = (page_head("Portfolio", "Holdings, performance and every trade the system has made.") + unm +
-            '<div class="grid g-main">%s%s</div>' % (equity_card(x), summary) +
-            '<div class="grid g-2" style="margin-top:12px">%s%s</div>' % (cash_invested_card(x), allocation_card(x)) +
-            '<div class="grid g-2" style="margin-top:12px">%s%s</div>' % (pnl_card, expo) +
-            '<div style="margin-top:12px">%s</div>' % chart_card("Holdings", positions_table(x, drill), "Open positions at the latest snapshot." + (" Select a ticker for the full thesis and audit trail." if drill else "")) +
-            '<div style="margin-top:12px">%s</div>' % hist)
+            kpis(x) + '<div class="grid g-main mt">%s%s</div>' % (equity_card(x), summary) +
+            '<div class="mt">%s</div>' % chart_card("Holdings", positions_table(x, drill), "Open positions at the latest snapshot." + (" Select a ticker for the full thesis and audit trail." if drill else "")) +
+            '<div class="grid g-2 mt">%s%s</div>' % (allocation_card(x), expo) +
+            '<div class="grid g-2 mt">%s%s</div>' % (cash_invested_card(x), pnl_card) +
+            '<div class="mt">%s</div>' % hist)
     return body
 
 
@@ -457,9 +548,13 @@ def page_position(x: Ctx, tid: int) -> Optional[str]:
                      '<a class="btn ghost" href="/portfolio">&larr; Portfolio</a>')
     er = d["exit_request"]
     extra = alert("warn", "Exit requested", "Reason: %s." % er["reason"]) if er else ""
-    return head + extra + '<div class="grid g-2">%s%s</div>' % (source, thesis) + '<div class="grid g-2" style="margin-top:12px">%s%s</div>' % (
+    ph = ud.price_history(x.rows, t["symbol"])
+    avg = held_row["avg"] if held_row else None
+    pchart = chart_card("Price since entry (from portfolio snapshots)", line_chart(ph, avg, "%s price" % t["symbol"], D(1), "entry price", money) if held_row else empty_state("Position is not held", "Price readings are recorded only while a position is open."),
+                        "Each point is the broker price recorded in a portfolio snapshot. Volume and open-high-low-close bars are not stored, so no candlestick is drawn.")
+    return head + extra + '<div class="mt">%s</div>' % pchart + '<div class="grid g-2 mt">%s%s</div>' % (source, thesis) + '<div class="grid g-2 mt">%s%s</div>' % (
         chart_card("Current risk exposure", exposure), chart_card("Holding deadline", "<p class='num'><strong>Sell by close of %s</strong></p><p class='small'>Entry session %s counts as day 1; maximum %d sessions; final liquidation 18 Dec 2026.</p>" % (esc(t["deadline_session"]), esc(t["entry_session"]), IMMUTABLE_MAX_HOLD_SESSIONS))) + \
-        '<div style="margin-top:12px">%s</div><div style="margin-top:12px">%s</div><div style="margin-top:12px">%s</div>' % (chart_card("Orders", orders), chart_card("Entry and exit history", fills), chart_card("Audit trail", aud))
+        '<div class="mt">%s</div><div class="mt">%s</div><div class="mt">%s</div>' % (chart_card("Orders", orders), chart_card("Entry and exit history", fills), chart_card("Audit trail", aud))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -489,11 +584,27 @@ def page_market(x: Ctx, q: Dict[str, str]) -> str:
     cols = [("", "Headline", False), ("ticker", "Ticker", False), ("source", "Source", False), ("published", "Published", False), ("", "Category", False), ("", "AI view", False), ("status", "Processing", False)]
     table = data_table(cols, out, "News and filings (%d of %d)" % (len(rows), len(evs)), "No news has been ingested yet." if not evs else "Nothing matches these filters.", k, desc, {a: b for a, b in q.items() if b})
     mk = x.mkt
-    ind = chart_card("Market indices", error_state("Index data is unavailable", "No market-index feed is connected, so no index level is shown. Nothing here is estimated."), "Major US indices are not displayed unless a reliable feed exists.")
-    status = chart_card("US market status", '<p><strong>%s</strong></p><p class="small">Derived from the NYSE calendar (09:30–16:00 ET), not from a live exchange feed. %s</p>' % (esc(mk[1]), "Holiday table is partly unverified." if False else ""), "")
+    idx_names = ("S&P 500", "Nasdaq Composite", "Dow Jones")
+    tiles = "".join("<div><b>%s</b><span>Unavailable: no index feed is connected</span></div>" % esc(n) for n in ("Major US index 1", "Major US index 2", "Major US index 3"))
+    ind = chart_card("Market indices", '<div class="idx">%s</div>' % tiles + error_state("Index data is unavailable", "No market-index feed is connected, so no index level is shown. Nothing here is estimated."), "Index levels appear only if a reliable feed exists.")
+    status = chart_card("US market status", '<p><strong>%s</strong></p><p class="small">Derived from the NYSE calendar (09:30–16:00 ET), not from a live exchange feed.</p>' % esc(mk[1]), "")
     act = chart_card("News ingestion activity", columns([(k2, D(v), "%d item(s)" % v) for k2, v in ud.news_activity(evs, x.now)], "Items ingested per hour (ET)", "Nothing has been ingested yet."), "Hours with no item are not drawn. Source: first-seen time of each stored item.")
+    wl = ud.watchlist(x.store, x.port, x.rows, x.now)
+    wrows = []
+    for w in wl:
+        chg = '<span class="%s">%s%s (%s)</span>' % (cls_for(w["chg"]), _arrow(w["chg"]), esc(smoney(w["chg"])), esc(pct(w["chg_pct"]))) if w["chg"] is not None else '<span class="mute">Unavailable</span>'
+        wrows.append(('<span class="ticker">%s</span>' % esc(w["symbol"]), esc(w["company"] or "n/a"), esc(money(w["price"])) if w["price"] is not None else '<span class="mute">Price unavailable</span>',
+                      chg, '<span class="mute">Not recorded</span>', nw(fts(w["ts"].isoformat())) if w["ts"] else '<span class="mute">n/a</span>',
+                      chip("ok", "Held") if w["held"] else chip("idle", "Candidate only"), esc(w["n_news"])))
+    wcols = [("", "Ticker", False), ("", "Company", False), ("", "Latest price", True), ("", "Change since first reading today", True), ("", "Volume", True), ("", "Price as of", False), ("", "Status", False), ("", "News items", True)]
+    watch = chart_card("Watchlist", data_table(wcols, wrows, "Tickers the system has held or read news about", "No ticker has been seen yet.") +
+                       '<p class="small">Only held positions have a price, taken from the portfolio snapshot. The system does not store quotes, volume or daily change for other tickers, so they are shown as unavailable rather than estimated. Market status: %s.</p>' % esc(mk[1]),
+                       "Held positions and every ticker named in ingested news.")
+    cards_src = rows[:12]
+    nl = news_list(x, [r["e"] for r in cards_src], sig_by_event)
     return (page_head("Market & News", "Public news and SEC filings the system has ingested, and what the AI made of them.") + '<div class="grid g-2">%s%s</div>' % (status, ind) +
-            '<div style="margin-top:12px">%s</div>' % act + '<div style="margin-top:12px">%s</div>' % chart_card("Latest news and filings", form + table, "Select a headline for the original source text and the AI interpretation, kept apart."))
+            '<div class="mt">%s</div>' % watch + '<div class="grid g-side mt">%s%s</div>' % (chart_card("Latest news and filings", form + nl + ('<p class="small">Showing %d of %d matching items. Use the table below for the complete list.</p>' % (len(cards_src), len(rows))), "Select a headline for the original source text and the AI interpretation, kept apart."), act) +
+            '<div class="mt">%s</div>' % chart_card("All news and filings (sortable)", table))
 
 
 def _direction_chip(s: Optional[Dict[str, Any]]) -> str:
@@ -525,7 +636,7 @@ def page_news(x: Ctx, eid: int) -> Optional[str]:
         ai = '<div class="ai-box"><h3>AI-generated interpretation</h3>%s</div>' % empty_state("No AI analysis exists for this item", "It was rejected at intake or has not been evaluated yet.")
     body = e["body"] or ""
     excerpt = '<details><summary>Show the stored source text excerpt</summary><div class="src-box"><p>%s</p><p class="small">First 1,500 characters of the stored text.</p></div></details>' % esc(body[:1500])
-    return page_head("News item #%d" % eid, "", '<a class="btn ghost" href="/market">&larr; Market &amp; News</a>') + '<div class="grid g-2">%s%s</div>' % (src, ai) + '<div style="margin-top:12px">%s</div>' % excerpt
+    return page_head("News item #%d" % eid, "", '<a class="btn ghost" href="/market">&larr; Market &amp; News</a>') + '<div class="grid g-2">%s%s</div>' % (src, ai) + '<div class="mt">%s</div>' % excerpt
 
 
 # ---------------------------------------------------------------------------------------------
@@ -567,7 +678,7 @@ def page_decisions(x: Ctx, q: Dict[str, str]) -> str:
     key = legend([("#c0392b", "Rejected"), ("var(--c3)", "Awaiting review / eligible"), ("var(--c1)", "Passed analysis / submitted"), ("var(--c2)", "Filled")])
     return (page_head("AI Decisions", "How each piece of news moves from headline to (maybe) an order, and why it stops where it stops.") +
             alert("info", "A decision is not a trade.", "Only candidates marked Filled became real paper trades. The minimum quality score is 0.70 and is not lowered.") +
-            funnel_card(x) + '<div class="grid g-2" style="margin-top:12px">%s%s</div>' % (dist, rb) + '<div style="margin-top:12px">%s</div>' % chart_card("Candidate decisions", form + table, "Select a ticker for the full record."))
+            funnel_card(x) + '<div class="grid g-2 mt">%s%s</div>' % (dist, rb) + '<div class="mt">%s</div>' % chart_card("Candidate decisions", form + decision_cards(x, rows[:8], pl["filled_trades"]) + '<p class="small">Showing %d of %d.</p>' % (min(8, len(rows)), len(rows)), "Every candidate, including rejections, with its evidence and counter-argument.") + '<div class="mt">%s</div>' % chart_card("All candidates (sortable)", table))
 
 
 def page_candidate(x: Ctx, sid: int) -> Optional[str]:
@@ -595,7 +706,7 @@ def page_candidate(x: Ctx, sid: int) -> Optional[str]:
         esc(s["last_gate"] or "n/a"), decision_badge(code), esc(s["reject_reason"] or "none"), esc(s["url_probe"] or "n/a")))
     trade = '<p><a href="/portfolio/position/%d">Open the linked trade #%d</a></p>' % (s["trade_id"], s["trade_id"]) if s["trade_id"] else '<p class="small">No order was created for this candidate.</p>'
     return (page_head("%s – decision #%d" % (s["symbol"], sid), "", '<a class="btn ghost" href="/decisions">&larr; AI Decisions</a>') + '<div class="grid g-2">%s%s</div>' % (src, ai) +
-            '<div class="grid g-2" style="margin-top:12px">%s%s</div>' % (chart_card("Quality score", scoring), chart_card("Risk decision and outcome", risk_dec + trade)))
+            '<div class="grid g-2 mt">%s%s</div>' % (chart_card("Quality score", scoring), chart_card("Risk decision and outcome", risk_dec + trade)))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -608,13 +719,24 @@ def page_risk(x: Ctx) -> str:
               ("Daily loss halt", "New entries stop at a %s%% loss on the day" % dn(pol.daily_loss_halt_pct)), ("Final liquidation", "Flat by the close of %s" % PILOT_END.strftime("%d %B %Y"))]
     rules = chart_card("Active limits", '<dl class="kv">%s</dl>' % "".join("<dt>%s</dt><dd>%s</dd>" % (esc(a), esc(b)) for a, b in limits), "Policy version %d. These limits cannot be bypassed from this dashboard." % pol.version)
     cash_ok = rk["cash_pct"]
-    meters = (meter("Largest position vs cap", rk["max_weight"], pol.max_position_pct, note="No position is held." if not p["positions"] and p["equity"] else "") +
-              meter("Cash held vs required reserve", cash_ok, pol.cash_reserve_pct, higher_is_worse=False, note="Cash must stay at or above the reserve.", scale_max=D(100)) +
-              meter("Gross exposure (invested / equity)", rk["gross"], D(100) - pol.cash_reserve_pct, note="Maximum is 100% minus the cash reserve.", scale_max=D(100)) +
-              meter("Loss today vs daily-loss halt", (max(rk["day_loss_pct"], D(0)) if rk["day_loss_pct"] is not None else None), pol.daily_loss_halt_pct,
-                    note="Measured from the first snapshot of the day." if rk["day_start"] else "No snapshot yet today, so the day's loss is unknown."))
-    util = chart_card("Limit utilisation", meters, "Bar fill is the current value; the dark tick is the limit.")
-    conc = chart_card("Position concentration", hbars([(r["symbol"], r["weight"], pct_plain(r["weight"], 2)) for r in p["positions"] if r["weight"] is not None], "Position weights", "No open positions, so nothing is concentrated."), "Each position as a share of equity.")
+    fee = "Largest position market value / portfolio equity, from the latest snapshot."
+    meters = (gauge("Maximum single stock", rk["max_weight"], pol.max_position_pct, "max", scale_max=D(20), calc=fee, note="No position is held." if not p["positions"] and p["equity"] else "") +
+              gauge("Minimum cash reserve", cash_ok, pol.cash_reserve_pct, "min", scale_max=D(100), calc="Cash / portfolio equity, from the latest snapshot. This is a floor: lower is worse.", note="Cash must stay at or above the reserve.") +
+              gauge("Gross exposure", rk["gross"], D(100) - pol.cash_reserve_pct, "max", scale_max=D(100), calc="Invested capital / equity. The maximum follows from the cash reserve: 100% minus the reserve.") +
+              gauge("Daily loss halt", (max(rk["day_loss_pct"], D(0)) if rk["day_loss_pct"] is not None else None), pol.daily_loss_halt_pct, "max", scale_max=D(5),
+                    calc="(First snapshot of the day minus current equity) / first snapshot of the day.", note="Measured from the first snapshot of the day." if rk["day_start"] else "No snapshot yet today, so the day's loss is unknown."))
+    util = chart_card("Limit utilisation", meters, "Dark tick is the limit; hatched area is the forbidden side. Status is always written, not colour only.")
+    fixed = chart_card("Fixed rules", '<ul class="attn"><li>%s<div class="t"><strong>Long-only</strong><div class="small">No short selling.</div></div></li><li>%s<div class="t"><strong>No margin</strong><div class="small">No borrowed money.</div></div></li><li>%s<div class="t"><strong>Regular hours only</strong><div class="small">No extended-hours orders.</div></div></li><li>%s<div class="t"><strong>Maximum %d sessions</strong><div class="small">Entry session is day 1.</div></div></li><li>%s<div class="t"><strong>Flat by %s close</strong><div class="small">Final liquidation.</div></div></li></ul>' % (
+        chip("ok", "Enforced"), chip("ok", "Enforced"), chip("ok", "Enforced"), chip("ok", "Enforced"), pol.max_hold_days, chip("ok", "Enforced"), PILOT_END.strftime("%d %b %Y")), "Structural rules of the pilot; they are not thresholds that drift.")
+    rh = ud.risk_history(x.rows)
+    hist_body = ""
+    if len(rh["cash"]) >= 3:
+        hist_body = ("<h3>Cash as %% of equity (minimum %s%%)</h3>" % dn(pol.cash_reserve_pct) + line_chart(rh["cash"], None, "Cash share of equity", D(1), "", lambda v: "%.1f%%" % v, [(pol.cash_reserve_pct, "minimum")], "#1f4fd1") +
+                     "<h3 class=\"mt\">Largest position as %% of equity (maximum %s%%)</h3>" % dn(pol.max_position_pct) + line_chart(rh["largest"], None, "Largest position share", D(1), "", lambda v: "%.1f%%" % v, [(pol.max_position_pct, "maximum")], "#7a5aa6"))
+    else:
+        hist_body = empty_state("Not enough history", "Risk history is drawn from stored snapshots and needs at least three readings. Only the current values above are shown.")
+    risk_hist = chart_card("Risk history", hist_body, "Computed from every stored snapshot; nothing is back-filled.")
+    conc = chart_card("Position concentration", hbars([(r["symbol"], r["weight"], pct_plain(r["weight"], 2)) for r in p["positions"] if r["weight"] is not None], "Position weights", "No open positions, so nothing is concentrated.", limit=pol.max_position_pct, limit_label="%s%% cap" % dn(pol.max_position_pct)), "Each position as a share of equity; the dashed line is the cap.")
     dl = chart_card("Holding deadline timeline", _deadline_body(x), "Positions approaching liquidation appear on their deadline session.")
     blocked = [s for s in NewsRepo(x.store).signals() if (s["last_gate"] or "").startswith("risk:") or (s["reject_reason"] or "") == "daily_loss_halt"]
     bl = chart_card("Risk-blocked candidates", data_table([("", "Ticker", False), ("", "Score", True), ("", "Blocked by", False)], [('<a href="/decisions/%d"><span class="ticker">%s</span></a>' % (s["id"], esc(s["symbol"])) if x.role == "karthik" else '<span class="ticker">%s</span>' % esc(s["symbol"]), esc(s["score"] or "–"), esc(s["last_gate"] or s["reject_reason"])) for s in blocked], "Risk-blocked candidates", "No candidate has been blocked by a risk rule."))
@@ -631,8 +753,8 @@ def page_risk(x: Ctx) -> str:
                       "<h3 style='margin-top:12px'>Rejected policy requests</h3>" + data_table([("", "When", False), ("", "Subject", False), ("", "Auth result", False)], arows(tr["rejected_policy"][-10:], "policy"), "Rejected policy requests", "None recorded.") +
                       "<h3 style='margin-top:12px'>Risk incidents, unknown positions and deadline breaches</h3>" + data_table([("", "When", False), ("", "Kind", False)], [(nw(fts(i["ts"])), esc(i["kind"])) for i in tr["incidents"][-15:]], "Incidents", "No incidents recorded.") +
                       "<p class='small'>Unknown positions currently quarantined: %d. Deadline breaches recorded: %d.</p>" % (len(tr["quarantine"]), len(tr["breaches"])))
-    return (page_head("Risk & Compliance", "The rules the system must obey, how close it is to each, and the record of changes and incidents.") + '<div class="grid g-2">%s%s</div>' % (rules, util) +
-            '<div class="grid g-2" style="margin-top:12px">%s%s</div>' % (conc, dl) + '<div style="margin-top:12px">%s</div>' % bl + '<div style="margin-top:12px">%s</div>' % pol_t + '<div style="margin-top:12px">%s</div>' % hist)
+    return (page_head("Risk & Compliance", "The rules the system must obey, how close it is to each, and the record of changes and incidents.") + '<div class="grid g-main">%s%s</div>' % (util, '<div>%s<div class="mt">%s</div></div>' % (fixed, rules)) +
+            '<div class="grid g-2 mt">%s%s</div>' % (conc, dl) + '<div class="mt">%s</div>' % risk_hist + '<div class="mt">%s</div>' % bl + '<div class="mt">%s</div>' % pol_t + '<div class="mt">%s</div>' % hist)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -662,7 +784,7 @@ def page_system(x: Ctx) -> str:
                        "<h3 style='margin-top:12px'>System incidents</h3>" + (data_table([("", "When", False), ("", "Kind", False)], [(nw(fts(i["ts"])), esc(i["kind"])) for i in s["incidents"][-10:][::-1]], "Incidents") if s["incidents"] else empty_state("No incidents recorded", "Nothing has been flagged.")))
     return (page_head("System Monitor", "Is the system alive, is the data current, and is every part doing its job? Four different questions.") + stale_alert +
             '<div class="grid g-kpi" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">%s</div>' % cards +
-            '<div style="margin-top:12px">%s</div>' % hb + '<div class="grid g-2" style="margin-top:12px">%s%s</div>' % (
+            '<div class="mt">%s</div>' % hb + '<div class="grid g-2 mt">%s%s</div>' % (
                 chart_card("Components", data_table([("", "Component", False), ("", "Status", False), ("", "Detail", False)], comp_rows, "Component status", "Nothing to show.")), news_act) +
-            '<div style="margin-top:12px">%s</div>' % chart_card("Scheduled jobs", data_table([("", "Job", False), ("", "Key", False), ("", "Status", False), ("", "Attempts", True), ("", "Last run", False), ("", "Next attempt", False), ("", "Last result", False)], jobs, "Scheduled jobs", "No job has run yet.")) +
-            '<div style="margin-top:12px">%s</div>' % fails + '<p class="small">Hosted note: on the hosted copy the clock is pinned to the snapshot time, so ages are measured at publication; the banner at the top shows the true age of the copy.</p>')
+            '<div class="mt">%s</div>' % chart_card("Scheduled jobs", data_table([("", "Job", False), ("", "Key", False), ("", "Status", False), ("", "Attempts", True), ("", "Last run", False), ("", "Next attempt", False), ("", "Last result", False)], jobs, "Scheduled jobs", "No job has run yet.")) +
+            '<div class="mt">%s</div>' % fails + '<p class="small">Hosted note: on the hosted copy the clock is pinned to the snapshot time, so ages are measured at publication; the banner at the top shows the true age of the copy.</p>')

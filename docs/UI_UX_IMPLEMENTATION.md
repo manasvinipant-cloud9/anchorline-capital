@@ -55,3 +55,15 @@ System Monitor shows dashboard availability, snapshot freshness, worker health a
 - Freshness timeline uses snapshots; heartbeat history is not stored.
 - Unused imports remain in `dashboard.py` from the old renderers (harmless, to tidy).
 - The "Family" view is an equal 1/14 split, labelled illustrative on the page.
+
+## Visual elevation pass (16 Dec 2026)
+
+Light investment-terminal look; no change to trading, risk, scoring, auth, redaction, snapshots or email.
+
+- **Shell:** compact sticky top navigation with a blue underline for the active page (a CSS-only menu on phones), an account area with a single Sign out, and a status strip showing data clock, US market status, paper-account label, snapshot freshness, worker health and **Entries enabled / off**. A stale or missing snapshot turns the strip amber or red with the words "Not live".
+- **Design system:** cool near-white background, navy text, one blue accent, green/red/amber only for state, 8 px radius, hairline borders, one soft shadow. Every status also has a shape and a word, never colour alone.
+- **Charts (server-rendered SVG, no JavaScript, no new dependency):** equity line with axes, five gridlines, time ticks, a dashed start-equity line, green/red colouring versus start, CSS-only hover tooltips, range links (All / 6 h / 1 h / Today) shown only when the data supports them, a flat-line explanation, and a table alternative. KPI sparklines appear only with at least 3 readings. Per-position price history (from snapshots) with an entry-price line on the position page. Risk history (cash share, largest position) on the Risk page.
+- **Risk gauges:** value, limit, headroom, state word and a calculation note. The cash reserve is a minimum: a shortfall reads "Breached", never healthy. Unknown stays "Unknown".
+- **AI Decisions:** the pipeline uses the ten requested stage names with real counts, rejection reasons per stage and a table alternative. Candidates show headline, source, time, score, threshold, decision, reason, evidence, counter-argument and original link; rejections are never hidden.
+- **Market & News:** indices are shown as unavailable (no feed exists); the watchlist lists held tickers (price from snapshots) and news tickers (price, change and volume shown as unavailable); news cards show publisher, time, ticker, summary, link and whether the item entered the AI pipeline.
+- **Data gaps (not fabricated):** no quotes, volume, OHLC, index or sector data are stored. Recording quotes would need a worker change, deliberately not made.

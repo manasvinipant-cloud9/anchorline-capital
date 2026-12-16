@@ -163,8 +163,8 @@ def pipeline(store: Store) -> Dict[str, Any]:
     clusters = repo.all_clusters()
     filled_trades = {t["id"] for t in store.all_trades() if any(f["side"] == "buy" for f in store.fills_for_trade(t["id"]))}
 
-    def stage(label: str, n_in: int, n_pass: int, n_rej: int, reasons: Dict[str, int], n_wait: int = 0) -> Dict[str, Any]:
-        return {"label": label, "n_in": n_in, "n_pass": n_pass, "n_rej": n_rej, "n_wait": n_wait, "reasons": dict(reasons)}
+    def stage(label: str, n_in: int, n_pass: int, n_rej: int, reasons: Dict[str, int], n_wait: int = 0, hint: str = "") -> Dict[str, Any]:
+        return {"label": label, "hint": hint, "n_in": n_in, "n_pass": n_pass, "n_rej": n_rej, "n_wait": n_wait, "reasons": dict(reasons)}
 
     intake_rej = Counter(e["reject_reason"] for e in ev if e["status"] == "rejected" and e["reject_reason"] in INTAKE_REASONS)
     map_rej = Counter((e["reject_reason"] or "unmapped") for e in ev if e["status"] == "rejected" and e["reject_reason"] not in INTAKE_REASONS)
@@ -186,18 +186,19 @@ def pipeline(store: Store) -> Dict[str, Any]:
     submitted = [s for s in entered if s["trade_id"]]
     filled = [s for s in submitted if s["trade_id"] in filled_trades]
     br = Counter(((s["last_gate"] or "").split(":", 1)[1] if (s["last_gate"] or "").startswith("risk:") else s["last_gate"] or s["decision"]) for s in blocked + not_exec)
+    sub_scored = n_sig - len(llm_fail) - len(ev_fail)
+    rej_orders = [s for s in submitted if any(tr["id"] == s["trade_id"] and tr["state"] in ("rejected", "failed", "canceled", "expired") for tr in store.all_trades())]
     stages = [
-        stage("News ingested", n_ing, n_ing, 0, {}),
-        stage("News validated", n_ing, n_valid, sum(intake_rej.values()), intake_rej),
-        stage("Company mapped", n_valid, n_mapped, sum(map_rej.values()), map_rej),
-        stage("LLM extraction", n_mapped, n_sig - len(llm_fail), len(llm_fail), Counter(s["reject_reason"] for s in llm_fail), pending_clusters),
-        stage("Evidence verification", n_sig - len(llm_fail), n_sig - len(llm_fail) - len(ev_fail), len(ev_fail), Counter({"evidence_not_verbatim": len(ev_fail)} if ev_fail else {})),
-        stage("Materiality assessment", n_sig - len(llm_fail) - len(ev_fail), len(scored) + len([s for s in sg if s["reject_reason"] not in ("negative_event", "neutral_event") and s["score"] in (None, "") and s["decision"] != "rejected"]), len(direction_rej), Counter(s["reject_reason"] for s in direction_rej)),
-        stage("Quality scoring (threshold 0.70)", len(scored), len(score_pass), len(score_rej), Counter((s["reject_reason"] or "below_threshold").split(":")[0] for s in score_rej)),
-        stage("Risk checks", len(cands), len(entered), len(blocked) + len(not_exec), br, sum(1 for s in cands if s["decision"] == "candidate" and not (s["last_gate"] or "").startswith("risk:") and (s["last_gate"] or "") not in ("no_quote", "no_time_for_multiday_thesis"))),
-        stage("Order eligibility", len(entered) + len([s for s in cands if s["decision"] == "candidate"]), len(entered), 0, {}, len([s for s in cands if s["decision"] == "candidate"])),
-        stage("Order submitted", len(entered), len(submitted), len(entered) - len(submitted), {}),
-        stage("Order filled", len(submitted), len(filled), 0, {}, len(submitted) - len(filled)),
+        stage("News ingested", n_ing, n_ing, 0, {}, hint="Stored from the news and filing sources"),
+        stage("Accepted", n_ing, n_mapped, sum(intake_rej.values()) + sum(map_rej.values()), intake_rej + map_rej, hint="Passed intake checks and mapped to one company"),
+        stage("Extracted", n_mapped, n_sig - len(llm_fail), len(llm_fail), Counter(s["reject_reason"] for s in llm_fail), pending_clusters, hint="AI produced valid structured output"),
+        stage("Evidence verified", n_sig - len(llm_fail), sub_scored, len(ev_fail), Counter({"evidence_not_verbatim": len(ev_fail)} if ev_fail else {}), hint="Quoted evidence found word for word in the source"),
+        stage("Scored", sub_scored, len(scored) + len([s for s in sg if s["reject_reason"] not in ("negative_event", "neutral_event") and s["score"] in (None, "") and s["decision"] != "rejected"]), len(direction_rej), Counter(s["reject_reason"] for s in direction_rej), hint="Only positive, material events are scored"),
+        stage("Threshold passed", len(scored), len(score_pass), len(score_rej), Counter((s["reject_reason"] or "below_threshold").split(":")[0] for s in score_rej), hint="Score at or above 0.70 (never lowered)"),
+        stage("Risk approved", len(cands), len(entered), len(blocked) + len(not_exec), br, sum(1 for s in cands if s["decision"] == "candidate" and not (s["last_gate"] or "").startswith("risk:") and (s["last_gate"] or "") not in ("no_quote", "no_time_for_multiday_thesis")), hint="Position cap, cash reserve, hours and quote checks"),
+        stage("Order intent", len(entered) + len([s for s in cands if s["decision"] == "candidate"]), len(entered), 0, {}, len([s for s in cands if s["decision"] == "candidate"]), hint="Intent saved before anything is sent"),
+        stage("Submitted", len(entered), len(submitted), len(entered) - len(submitted), {}, hint="Paper order sent to the broker"),
+        stage("Filled / rejected", len(submitted), len(filled), len(rej_orders), {"broker_rejected_or_cancelled": len(rej_orders)} if rej_orders else {}, len(submitted) - len(filled) - len(rej_orders), hint="Broker-confirmed fill, or a rejection"),
     ]
     return {"stages": stages, "events": ev, "signals": sg, "filled_trades": filled_trades, "n_events": n_ing, "intake_rej": intake_rej, "map_rej": map_rej}
 
@@ -353,3 +354,99 @@ def attention(port: Dict[str, Any], sysd: Dict[str, Any], rk: Dict[str, Any], st
 def ago_txt(s: Optional[float]) -> str:
     from .ui_kit import ago
     return ago(s).replace(" ago", "")
+
+
+# ---------------------------------------------------------------------------------------------
+# history derived from stored snapshots (real readings only)
+# ---------------------------------------------------------------------------------------------
+def snapshot_rows(store: Store) -> List[Dict[str, Any]]:
+    """Every stored snapshot, parsed. Positions carry only symbol, quantity and the price at that moment."""
+    out: List[Dict[str, Any]] = []
+    for r in store._q("SELECT ts, equity, cash, positions FROM snapshot ORDER BY id"):
+        try:
+            pos = json.loads(r["positions"]) if r["positions"] else []
+            ps = {p["symbol"]: (D(str(p["qty"])), D(str(p["price"]))) for p in pos if p.get("symbol") and p.get("price") not in (None, "")}
+            out.append({"ts": datetime.fromisoformat(r["ts"]), "equity": D(r["equity"]), "cash": D(r["cash"]), "pos": ps})
+        except Exception:
+            continue
+    return out
+
+
+def _down(rows: List[Any], n: int = 240) -> List[Any]:
+    if len(rows) <= n:
+        return rows
+    step = len(rows) / float(n - 1)
+    return [rows[int(i * step)] for i in range(n - 1)] + [rows[-1]]
+
+
+RANGES = (("all", "All"), ("6h", "6 h"), ("1h", "1 h"), ("today", "Today"))
+
+
+def window_rows(rows: List[Dict[str, Any]], rng: str) -> List[Dict[str, Any]]:
+    if not rows or rng == "all":
+        return rows
+    last = rows[-1]["ts"]
+    if rng == "1h":
+        cut = last - timedelta(hours=1)
+    elif rng == "6h":
+        cut = last - timedelta(hours=6)
+    elif rng == "today":
+        day = last.astimezone(cal.NY).date()
+        return [r for r in rows if r["ts"].astimezone(cal.NY).date() == day]
+    else:
+        return rows
+    return [r for r in rows if r["ts"] >= cut]
+
+
+def available_ranges(rows: List[Dict[str, Any]]) -> List[str]:
+    """Only offer a range whose window holds at least two readings and is genuinely narrower than the full history."""
+    out = ["all"]
+    for k, _ in RANGES[1:]:
+        w = window_rows(rows, k)
+        if len(w) >= 2 and len(w) < len(rows):
+            out.append(k)
+    return out
+
+
+def equity_points(rows: List[Dict[str, Any]]) -> List[Tuple[datetime, Decimal]]:
+    return [(r["ts"], r["equity"]) for r in _down(rows)]
+
+
+def price_history(rows: List[Dict[str, Any]], symbol: str) -> List[Tuple[datetime, Decimal]]:
+    return [(r["ts"], r["pos"][symbol][1]) for r in _down([x for x in rows if symbol in x["pos"]])]
+
+
+def invested_of(r: Dict[str, Any]) -> Decimal:
+    return sum((q * p for q, p in r["pos"].values()), D(0))
+
+
+def risk_history(rows: List[Dict[str, Any]]) -> Dict[str, List[Tuple[datetime, Decimal]]]:
+    out: Dict[str, List[Tuple[datetime, Decimal]]] = {"cash": [], "gross": [], "largest": []}
+    for r in _down(rows):
+        eq = r["equity"]
+        if not eq:
+            continue
+        mv = [q * p for q, p in r["pos"].values()]
+        out["cash"].append((r["ts"], r["cash"] / eq * 100))
+        out["gross"].append((r["ts"], sum(mv, D(0)) / eq * 100))
+        out["largest"].append((r["ts"], (max(mv) / eq * 100) if mv else D(0)))
+    return out
+
+
+def watchlist(store: Store, port: Dict[str, Any], rows: List[Dict[str, Any]], now: datetime) -> List[Dict[str, Any]]:
+    """Symbols the system has touched. A price exists only for held positions (from snapshots); everything else is shown as unavailable."""
+    repo = NewsRepo(store)
+    sigs = repo.signals()
+    syms: Dict[str, Dict[str, Any]] = {}
+    for p in port["positions"]:
+        syms[p["symbol"]] = {"symbol": p["symbol"], "company": p["company"], "price": p["price"], "held": True, "ts": rows[-1]["ts"] if rows else None}
+    for s in sorted(sigs, key=lambda s: s["created_at"], reverse=True):
+        syms.setdefault(s["symbol"], {"symbol": s["symbol"], "company": _company(repo, s), "price": None, "held": False, "ts": None})
+    today = now.astimezone(cal.NY).date()
+    for sym, d in syms.items():
+        series = [(r["ts"], r["pos"][sym][1]) for r in rows if sym in r["pos"] and r["ts"].astimezone(cal.NY).date() == today]
+        d["chg"] = (series[-1][1] - series[0][1]) if len(series) >= 2 else None
+        d["chg_pct"] = ((series[-1][1] - series[0][1]) / series[0][1] * 100) if len(series) >= 2 and series[0][1] else None
+        d["n_news"] = sum(1 for s in sigs if s["symbol"] == sym)
+        d["last_dec"] = next((classify_signal(s, False) for s in sorted(sigs, key=lambda s: s["created_at"], reverse=True) if s["symbol"] == sym), None)
+    return sorted(syms.values(), key=lambda d: (not d["held"], d["symbol"]))

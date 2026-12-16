@@ -244,13 +244,13 @@ def install(app: FastAPI, store: Store, clock: Clock, auth: AuthConfig, entries_
         resp.delete_cookie(COOKIE, path="/")
         return resp
 
-    def ctx(p: Principal, family: Optional[str] = None) -> Ctx:
-        return Ctx(store, collect(store, clock.now()), clock.now(), entries_enabled, p.role, p.family or family)
+    def ctx(p: Principal, family: Optional[str] = None, q: Optional[Dict[str, str]] = None) -> Ctx:
+        return Ctx(store, collect(store, clock.now()), clock.now(), entries_enabled, p.role, p.family or family, q)
 
-    def guarded(p: Principal, build) -> Response:
+    def guarded(p: Principal, request: Request, build) -> Response:
         """Render a page; any internal failure becomes a calm 503 page (no stack trace, no internals)."""
         try:
-            out = build(ctx(p))
+            out = build(ctx(p, None, q_of(request)))
         except Exception:
             return respond(page("Temporarily unavailable", '<div class="alert bad" role="alert"><span class="ic" aria-hidden="true"><span>!</span></span><div><strong>This page could not be built right now.</strong>'
                                 'The data store may be unavailable. Nothing was changed. Try again in a minute.</div></div><p><a href="%s">Back to your dashboard</a></p>' % esc(home_for(p))), 503)
@@ -270,14 +270,14 @@ def install(app: FastAPI, store: Store, clock: Clock, auth: AuthConfig, entries_
         p = principal(request)
         if not allowed(p, ("karthik", "anand")):
             return denied(p)
-        return guarded(p, lambda x: x.page("Executive summary", overview_anand(x), "anand" if p.role == "karthik" else "overview"))
+        return guarded(p, request, lambda x: x.page("Executive summary", overview_anand(x), "anand" if p.role == "karthik" else "overview"))
 
     @app.get("/karthik", response_class=HTMLResponse)
     def karthik(request: Request):
         p = principal(request)
         if not allowed(p, ("karthik",)):
             return denied(p)
-        return guarded(p, lambda x: x.page("Overview", overview_karthik(x), "overview"))
+        return guarded(p, request, lambda x: x.page("Overview", overview_karthik(x), "overview"))
 
     @app.get("/family/{fid}", response_class=HTMLResponse)
     def family(fid: str, request: Request):
@@ -290,14 +290,14 @@ def install(app: FastAPI, store: Store, clock: Clock, auth: AuthConfig, entries_
             return denied(p)
         if not FAMILY_RE.match(fid):
             return respond(page("Not found", '<div class="card"><p>No such family view.</p></div>'), 404)
-        return guarded(p, lambda x: x.page("Family view (illustrative share)", overview_family(x, fid), "overview" if p.role == "family" else "family"))
+        return guarded(p, request, lambda x: x.page("Family view (illustrative share)", overview_family(x, fid), "overview" if p.role == "family" else "family"))
 
     @app.get("/portfolio", response_class=HTMLResponse)
     def portfolio_page(request: Request):
         p = principal(request)
         if not allowed(p, ("karthik", "anand")):
             return denied(p)
-        return guarded(p, lambda x: x.page("Portfolio", page_portfolio(x, q_of(request)), "portfolio"))
+        return guarded(p, request, lambda x: x.page("Portfolio", page_portfolio(x, q_of(request)), "portfolio"))
 
     @app.get("/portfolio/position/{tid}", response_class=HTMLResponse)
     def position_page(tid: str, request: Request):
@@ -306,14 +306,14 @@ def install(app: FastAPI, store: Store, clock: Clock, auth: AuthConfig, entries_
             return denied(p)
         if not tid.isdigit():
             return not_found(p)
-        return guarded(p, lambda x: (lambda h: x.page("Position detail", h, "portfolio") if h else not_found(p))(page_position(x, int(tid))))
+        return guarded(p, request, lambda x: (lambda h: x.page("Position detail", h, "portfolio") if h else not_found(p))(page_position(x, int(tid))))
 
     @app.get("/market", response_class=HTMLResponse)
     def market_page(request: Request):
         p = principal(request)
         if not allowed(p, ("karthik",)):
             return denied(p)
-        return guarded(p, lambda x: x.page("Market & News", page_market(x, q_of(request)), "market"))
+        return guarded(p, request, lambda x: x.page("Market & News", page_market(x, q_of(request)), "market"))
 
     @app.get("/market/news/{eid}", response_class=HTMLResponse)
     def news_page(eid: str, request: Request):
@@ -322,14 +322,14 @@ def install(app: FastAPI, store: Store, clock: Clock, auth: AuthConfig, entries_
             return denied(p)
         if not eid.isdigit():
             return not_found(p)
-        return guarded(p, lambda x: (lambda h: x.page("News item", h, "market") if h else not_found(p))(page_news(x, int(eid))))
+        return guarded(p, request, lambda x: (lambda h: x.page("News item", h, "market") if h else not_found(p))(page_news(x, int(eid))))
 
     @app.get("/decisions", response_class=HTMLResponse)
     def decisions_page(request: Request):
         p = principal(request)
         if not allowed(p, ("karthik",)):
             return denied(p)
-        return guarded(p, lambda x: x.page("AI Decisions", page_decisions(x, q_of(request)), "decisions"))
+        return guarded(p, request, lambda x: x.page("AI Decisions", page_decisions(x, q_of(request)), "decisions"))
 
     @app.get("/decisions/{sid}", response_class=HTMLResponse)
     def decision_page(sid: str, request: Request):
@@ -338,18 +338,18 @@ def install(app: FastAPI, store: Store, clock: Clock, auth: AuthConfig, entries_
             return denied(p)
         if not sid.isdigit():
             return not_found(p)
-        return guarded(p, lambda x: (lambda h: x.page("Decision record", h, "decisions") if h else not_found(p))(page_candidate(x, int(sid))))
+        return guarded(p, request, lambda x: (lambda h: x.page("Decision record", h, "decisions") if h else not_found(p))(page_candidate(x, int(sid))))
 
     @app.get("/risk", response_class=HTMLResponse)
     def risk_page(request: Request):
         p = principal(request)
         if not allowed(p, ("karthik", "anand")):
             return denied(p)
-        return guarded(p, lambda x: x.page("Risk & Compliance", page_risk(x), "risk"))
+        return guarded(p, request, lambda x: x.page("Risk & Compliance", page_risk(x), "risk"))
 
     @app.get("/system", response_class=HTMLResponse)
     def system_page(request: Request):
         p = principal(request)
         if not allowed(p, ("karthik", "anand")):
             return denied(p)
-        return guarded(p, lambda x: x.page("System Monitor", page_system(x), "system"))
+        return guarded(p, request, lambda x: x.page("System Monitor", page_system(x), "system"))

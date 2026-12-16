@@ -96,117 +96,156 @@ def ago(seconds: Optional[float]) -> str:
 # ---------------------------------------------------------------------------------------------
 CSS = """
 :root{
---bg:#f6f5f2;--surface:#fff;--surface-2:#f1f0ec;--ink:#0f1b2d;--ink-2:#46505f;--ink-3:#5d6675;--line:#dedbd3;--line-2:#ebe8e1;
---blue:#1b4fb0;--blue-bg:#e8effb;--pos:#17653d;--pos-bg:#e4f3ea;--neg:#a52a22;--neg-bg:#fbe9e7;--warn:#80500a;--warn-bg:#fdf0d5;
---neutral-bg:#ecebe7;--focus:#e08a00;
---c1:#1b4fb0;--c2:#2d8f6b;--c3:#c98a12;--c4:#7a5aa6;--c5:#4a8fb5;--c6:#a8563f;--c7:#6b7a8c;
---r:10px;--r-sm:6px;--sp1:4px;--sp2:8px;--sp3:12px;--sp4:16px;--sp5:24px;--sp6:32px;--side:236px;
+--bg:#f6f7f9;--surface:#fff;--surface-2:#f2f4f8;--ink:#0b1b33;--ink-2:#3e4d64;--ink-3:#586880;--line:#e0e5ed;--line-2:#ecf0f5;
+--blue:#1f4fd1;--blue-bg:#e8eeff;--pos:#0a7347;--pos-bg:#e1f4ea;--neg:#b8261f;--neg-bg:#fdeceb;--warn:#845000;--warn-bg:#fff2d3;
+--neutral-bg:#edf0f5;--focus:#e08a00;
+--c1:#1f4fd1;--c2:#1a9a6b;--c3:#d19a1a;--c4:#7a5aa6;--c5:#3a8fb7;--c6:#c05a3f;--c7:#6b7a8c;
+--r:8px;--r-sm:6px;--sp1:4px;--sp2:8px;--sp3:12px;--sp4:16px;--sp5:24px;--sp6:32px;
+--sh:0 1px 2px rgba(11,27,51,.05),0 0 0 1px rgba(11,27,51,.01);--sh-pop:0 8px 24px rgba(11,27,51,.12);
 --font:"Inter","SF Pro Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);font-feature-settings:"tnum" 1,"lnum" 1}
+body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.5 var(--font);font-feature-settings:"tnum" 1,"lnum" 1;-webkit-font-smoothing:antialiased}
 .num,.v,td.n,th.n{font-variant-numeric:tabular-nums lining-nums}
 a{color:var(--blue);text-underline-offset:2px}a:hover{text-decoration-thickness:2px}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:3px}
-.skip{position:absolute;left:-999px;top:8px;background:var(--ink);color:#fff;padding:8px 12px;border-radius:6px;z-index:50}.skip:focus{left:8px}
-h1{font-size:1.45rem;line-height:1.25;margin:0;letter-spacing:-.01em}h2{font-size:1.05rem;margin:0;letter-spacing:-.005em}h3{font-size:.95rem;margin:0}
-.shell{display:grid;grid-template-columns:var(--side) minmax(0,1fr);min-height:100vh}
-.side{background:#0f1b2d;color:#dfe5ee;padding:var(--sp4) var(--sp3);position:sticky;top:0;height:100vh;overflow:auto}
-.brand{display:flex;align-items:center;gap:10px;padding:var(--sp2) var(--sp2) var(--sp4);color:#fff;text-decoration:none;font-weight:650;letter-spacing:.01em}
-.brand .mark{width:30px;height:30px;border-radius:8px;background:#1b4fb0;display:grid;place-items:center;font-size:15px}
-.brand small{display:block;font-weight:500;color:#aab6c7;font-size:.72rem;letter-spacing:.04em;text-transform:uppercase}
-.side nav a{display:flex;align-items:center;gap:10px;color:#dfe5ee;text-decoration:none;padding:10px 12px;border-radius:8px;margin-bottom:2px;min-height:44px;font-weight:500}
-.side nav a:hover{background:#1a2a44}.side nav a[aria-current=page]{background:#1b4fb0;color:#fff}
-.side .nav-label{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:#8fa0b8;padding:var(--sp3) 12px 6px}
-.side .who{margin-top:var(--sp5);padding:var(--sp3);border:1px solid #28395a;border-radius:8px;font-size:.85rem;color:#c3cddb}
-.side .who strong{color:#fff;display:block}
-.side button{margin-top:10px;width:100%;background:transparent;color:#fff;border:1px solid #4b5f82;border-radius:8px;padding:10px;min-height:44px;font:inherit;cursor:pointer}
-.side button:hover{background:#1a2a44}
-.main{min-width:0}
-.topbar{display:flex;flex-wrap:wrap;gap:var(--sp2) var(--sp4);align-items:center;justify-content:space-between;padding:var(--sp3) var(--sp5);background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
-.topbar .chips{display:flex;flex-wrap:wrap;gap:var(--sp2);align-items:center}
-.topbar .clock{font-size:.85rem;color:var(--ink-2)}
-.content{padding:var(--sp5);max-width:1320px;margin:0 auto}
+.skip{position:absolute;left:-999px;top:8px;background:var(--ink);color:#fff;padding:8px 12px;border-radius:6px;z-index:80}.skip:focus{left:8px}
+h1{font-size:1.35rem;line-height:1.25;margin:0;letter-spacing:-.015em;font-weight:680}h2{font-size:.98rem;margin:0;letter-spacing:-.005em;font-weight:650}h3{font-size:.9rem;margin:0;font-weight:650}
+.top{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:60}
+.bar{display:flex;align-items:center;gap:20px;max-width:1360px;margin:0 auto;padding:0 24px;height:56px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font-weight:700;letter-spacing:-.01em;flex:none}
+.brand .mark{width:28px;height:28px;border-radius:7px;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:14px}
+.brand small{display:block;font-weight:550;color:var(--ink-3);font-size:.66rem;letter-spacing:.07em;text-transform:uppercase;line-height:1.1}
+.nav{display:flex;gap:2px;height:100%;align-items:stretch;min-width:0}
+.nav a,.more>summary{display:flex;align-items:center;padding:0 12px;color:var(--ink-2);text-decoration:none;font-weight:560;font-size:.88rem;border-bottom:2px solid transparent;border-top:2px solid transparent;white-space:nowrap;min-height:44px;cursor:pointer;margin:0}
+.nav a:hover,.more>summary:hover{color:var(--ink);background:var(--surface-2)}
+.nav a[aria-current=page]{color:var(--ink);border-bottom-color:var(--blue);font-weight:650}
+.more{position:relative;margin:0}.more>summary{list-style:none;padding:0 12px}.more>summary::-webkit-details-marker{display:none}
+.more>summary::after{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:-3px 0 0 8px}
+.more[open]>summary{background:var(--surface-2);color:var(--ink)}
+.more .pop{position:absolute;right:0;top:100%;min-width:200px;background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh-pop);padding:6px;z-index:70}
+.more .pop a{border:0;border-radius:6px;height:auto;min-height:40px}
+.acct{margin-left:auto;display:flex;align-items:center;gap:10px;flex:none}
+.acct .av{width:30px;height:30px;border-radius:50%;background:var(--blue-bg);color:var(--blue);display:grid;place-items:center;font-weight:700;font-size:.85rem}
+.acct .who{line-height:1.2;font-size:.82rem}.acct .who strong{display:block;font-size:.85rem}.acct .who span{color:var(--ink-3)}
+.acct button{font:inherit;font-size:.84rem;font-weight:600;padding:6px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:#fff;color:var(--ink-2);cursor:pointer;min-height:36px}
+.acct button:hover{background:var(--surface-2);color:var(--ink)}
+.menu{display:none;position:relative;margin:0}.menu>summary{list-style:none;cursor:pointer;font-weight:650;font-size:.88rem;border:1px solid var(--line);border-radius:var(--r-sm);padding:6px 12px;min-height:36px;display:flex;align-items:center;gap:8px;color:var(--ink)}
+.menu>summary::-webkit-details-marker{display:none}
+.menu .pop{position:absolute;left:0;top:calc(100% + 6px);width:min(86vw,320px);background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh-pop);padding:6px;z-index:70}
+.menu .pop a{display:flex;align-items:center;padding:10px 12px;text-decoration:none;color:var(--ink);border-radius:6px;min-height:44px;font-weight:560}
+.menu .pop a[aria-current=page]{background:var(--blue-bg);color:var(--blue);font-weight:700}
+.strip{background:var(--surface-2);border-bottom:1px solid var(--line)}
+.strip .in{max-width:1360px;margin:0 auto;padding:7px 24px;display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;align-items:center}
+.strip .clock{font-size:.82rem;color:var(--ink-2)}.strip .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.strip.stale{background:var(--warn-bg);border-bottom-color:#e6c27a}.strip.dead{background:var(--neg-bg);border-bottom-color:#e4aaa5}
+.strip .live{font-weight:700;font-size:.82rem;color:var(--warn)}.strip.dead .live{color:var(--neg)}
+.content{padding:var(--sp5);max-width:1360px;margin:0 auto}
 .pagehead{display:flex;flex-wrap:wrap;gap:var(--sp2) var(--sp4);justify-content:space-between;align-items:flex-end;margin-bottom:var(--sp4)}
-.pagehead p{margin:4px 0 0;color:var(--ink-2);max-width:70ch}
-.mobnav{display:none}
-.grid{display:grid;gap:var(--sp3)}
-.g-kpi{grid-template-columns:repeat(auto-fit,minmax(228px,1fr))}
+.pagehead p{margin:4px 0 0;color:var(--ink-2);max-width:72ch;font-size:.9rem}
+.grid{display:grid;gap:var(--sp4)}
 .g-2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
 .g-3{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .g-main{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
-.stack>*+*{margin-top:var(--sp3)}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:var(--sp4);min-width:0}
-.card>header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--sp2);align-items:baseline;margin-bottom:var(--sp3)}
-.card>header p,.sub{margin:2px 0 0;color:var(--ink-3);font-size:.82rem}
-.metric .k{color:var(--ink-3);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
-.metric .v{font-size:clamp(1.2rem,1.1rem + .6vw,1.55rem);font-weight:650;letter-spacing:-.01em;margin-top:2px;white-space:nowrap}
-.metric .d{font-size:.8rem;color:var(--ink-3);margin-top:2px}
-.pos{color:var(--pos)}.neg{color:var(--neg)}.mute{color:var(--ink-3)}.small{font-size:.82rem;color:var(--ink-3)}
-.chip{max-width:100%;display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:.78rem;font-weight:600;border:1px solid transparent;white-space:nowrap}
-.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.g-side{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.mt{margin-top:var(--sp4)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:var(--sp4) 18px;min-width:0}
+.card>header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--sp2);align-items:flex-start;margin-bottom:var(--sp3)}
+.card>header p,.sub{margin:2px 0 0;color:var(--ink-3);font-size:.8rem}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--sh)}
+.kpi{background:#fff;padding:14px 16px;min-width:0}
+.kpi .k{color:var(--ink-3);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;font-weight:650}
+.kpi .row{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;margin-top:4px}
+.kpi .v{font-size:clamp(1.25rem,1.05rem + .8vw,1.7rem);font-weight:680;letter-spacing:-.02em;white-space:nowrap;line-height:1.15}
+.kpi .d{font-size:.78rem;color:var(--ink-3);margin-top:3px}.kpi .d.pos,.kpi .d.neg{font-weight:600}
+.kpi svg{flex:none;width:84px;height:30px}
+.metric .k{color:var(--ink-3);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;font-weight:650}
+.metric .v{font-size:1.35rem;font-weight:680;letter-spacing:-.015em;margin-top:2px;white-space:nowrap}.metric .d{font-size:.8rem;color:var(--ink-3);margin-top:2px}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.mute{color:var(--ink-3)}.small{font-size:.8rem;color:var(--ink-3)}
+.chip{max-width:100%;display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:999px;font-size:.74rem;font-weight:620;border:1px solid transparent;white-space:nowrap;line-height:1.5}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
 .chip.ok{background:var(--pos-bg);color:var(--pos)}.chip.warn{background:var(--warn-bg);color:var(--warn)}
 .chip.bad{background:var(--neg-bg);color:var(--neg)}.chip.info{background:var(--blue-bg);color:var(--blue)}
 .chip.idle{background:var(--neutral-bg);color:var(--ink-2)}
 .chip.warn::before{border-radius:2px;transform:rotate(45deg)}.chip.bad::before{border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
 .chip.idle::before{background:transparent;border:2px solid currentColor}
-.alert{display:flex;gap:var(--sp3);padding:var(--sp3) var(--sp4);border-radius:var(--r);border:1px solid;margin-bottom:var(--sp3)}
+.alert{display:flex;gap:var(--sp3);padding:10px var(--sp4);border-radius:var(--r);border:1px solid;margin-bottom:var(--sp3);font-size:.88rem}
 .alert strong{display:block}.alert.warn{background:var(--warn-bg);border-color:#e6c27a;color:#5e3a05}
-.alert.bad{background:var(--neg-bg);border-color:#e4aaa5;color:#7d1f19}.alert.info{background:var(--blue-bg);border-color:#b7caef;color:#163f8f}
-.alert .ic{font-weight:800;flex:none;width:22px;height:22px;border-radius:50%;background:currentColor;display:grid;place-items:center}
-.alert .ic span{color:#fff;font-size:.8rem}
+.alert.bad{background:var(--neg-bg);border-color:#e4aaa5;color:#7d1f19}.alert.info{background:var(--blue-bg);border-color:#c0d0f5;color:#163f8f}
+.alert .ic{font-weight:800;flex:none;width:20px;height:20px;border-radius:50%;background:currentColor;display:grid;place-items:center}
+.alert .ic span{color:#fff;font-size:.74rem}
 .attn{list-style:none;margin:0;padding:0}.attn li{display:flex;gap:var(--sp3);padding:10px 0;border-top:1px solid var(--line-2);align-items:flex-start}
-.attn li:first-child{border-top:0}.attn .t{flex:1}
-.empty{border:1px dashed var(--line);border-radius:var(--r);padding:var(--sp4);color:var(--ink-2);background:var(--surface-2);font-size:.92rem}
-.empty strong{display:block;color:var(--ink)}
+.attn li:first-child{border-top:0;padding-top:0}.attn .t{flex:1}
+.empty{border:1px dashed #cfd6e2;border-radius:var(--r);padding:var(--sp4);color:var(--ink-2);background:var(--surface-2);font-size:.88rem;text-align:center}
+.empty strong{display:block;color:var(--ink);margin-bottom:2px}
 .wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-table{border-collapse:collapse;width:100%;font-size:.9rem}
-caption{text-align:left;color:var(--ink-3);font-size:.8rem;padding-bottom:6px;caption-side:top}
-th,td{padding:9px 10px;border-bottom:1px solid var(--line-2);text-align:left;vertical-align:top}
-th{font-size:.74rem;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3);font-weight:650;background:var(--surface-2);white-space:nowrap;position:sticky;top:0}
-th a{color:inherit;text-decoration:none}th a:hover{text-decoration:underline}th[aria-sort] a::after{content:" \\2195";opacity:.5}th[aria-sort=ascending] a::after{content:" \\25B2";opacity:1}th[aria-sort=descending] a::after{content:" \\25BC";opacity:1}
-td.n,th.n{text-align:right}tbody tr:hover{background:#faf9f6}
-.tag{display:inline-block;background:var(--neutral-bg);border-radius:4px;padding:1px 7px;font-size:.78rem;color:var(--ink-2)}
-.ticker{font-weight:700;font-family:var(--mono);letter-spacing:.02em}
-.src-box{border-left:4px solid var(--ink-3);background:var(--surface-2);padding:var(--sp3);border-radius:0 var(--r-sm) var(--r-sm) 0}
-.ai-box{border-left:4px solid var(--c4);background:#f3effa;padding:var(--sp3);border-radius:0 var(--r-sm) var(--r-sm) 0}
-.src-box h3,.ai-box h3{font-size:.74rem;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);margin-bottom:6px}
-dl.kv{display:grid;grid-template-columns:minmax(120px,max-content) 1fr;gap:6px 16px;margin:0}dl.kv dt{color:var(--ink-3);font-size:.85rem}dl.kv dd{margin:0;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:.86rem}
+caption{text-align:left;color:var(--ink-3);font-size:.78rem;padding-bottom:6px;caption-side:top}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line-2);text-align:left;vertical-align:middle}
+th{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:650;background:transparent;border-bottom:1px solid var(--line);white-space:nowrap}
+th a{color:inherit;text-decoration:none}th a:hover{text-decoration:underline}th[aria-sort] a::after{content:" \2195";opacity:.5}th[aria-sort=ascending] a::after{content:" \25B2";opacity:1}th[aria-sort=descending] a::after{content:" \25BC";opacity:1}
+td.n,th.n{text-align:right}tbody tr:hover{background:#fafbfd}tbody tr:last-child td{border-bottom:0}
+.tag{display:inline-block;background:var(--neutral-bg);border-radius:4px;padding:1px 7px;font-size:.76rem;color:var(--ink-2)}
+.ticker{font-weight:700;font-family:var(--mono);letter-spacing:.02em;font-size:.86rem}
+.src-box{border-left:3px solid var(--ink-3);background:var(--surface-2);padding:var(--sp3) var(--sp4);border-radius:0 var(--r-sm) var(--r-sm) 0}
+.ai-box{border-left:3px solid var(--c4);background:#f5f1fb;padding:var(--sp3) var(--sp4);border-radius:0 var(--r-sm) var(--r-sm) 0}
+.src-box h3,.ai-box h3{font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-3);margin-bottom:6px}
+dl.kv{display:grid;grid-template-columns:minmax(120px,max-content) 1fr;gap:6px 16px;margin:0}dl.kv dt{color:var(--ink-3);font-size:.82rem}dl.kv dd{margin:0;overflow-wrap:anywhere}
 .filters{display:flex;flex-wrap:wrap;gap:var(--sp2) var(--sp3);align-items:end;margin-bottom:var(--sp3)}
-.filters label{display:flex;flex-direction:column;font-size:.76rem;color:var(--ink-3);gap:3px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
-input,select,button.btn{font:inherit;font-size:.92rem;padding:8px 10px;border:1px solid #8b93a1;border-radius:var(--r-sm);background:#fff;color:var(--ink);min-height:40px}
+.filters label{display:flex;flex-direction:column;font-size:.7rem;color:var(--ink-3);gap:3px;font-weight:650;text-transform:uppercase;letter-spacing:.05em}
+input,select,button.btn{font:inherit;font-size:.88rem;padding:7px 10px;border:1px solid #98a3b5;border-radius:var(--r-sm);background:#fff;color:var(--ink);min-height:38px}
 button.btn,.btn{background:var(--blue);color:#fff;border-color:var(--blue);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;font-weight:600}
 a.btn.ghost,.btn.ghost{background:#fff;color:var(--blue)}
-details{margin-top:var(--sp2)}summary{cursor:pointer;color:var(--blue);font-weight:600;min-height:32px;padding:4px 0}
-.meter{margin:10px 0}.meter .row{display:flex;justify-content:space-between;gap:8px;font-size:.88rem}
-.meter .bar{height:10px;background:var(--neutral-bg);border-radius:6px;position:relative;margin-top:5px;overflow:hidden}
-.meter .fill{height:100%;border-radius:6px}.meter .lim{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
-.fill.ok{background:var(--c2)}.fill.warn{background:#d19a1a}.fill.bad{background:#c0392b}.fill.info{background:var(--c1)}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.82rem;color:var(--ink-2);margin-top:8px;list-style:none;padding:0}
-.legend li{display:flex;align-items:center;gap:6px}.sw{width:12px;height:12px;border-radius:3px;display:inline-block;flex:none}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden;background:#fff}
+.seg a{padding:5px 12px;font-size:.78rem;font-weight:620;color:var(--ink-2);text-decoration:none;border-right:1px solid var(--line);min-height:30px;display:flex;align-items:center}
+.seg a:last-child{border-right:0}.seg a:hover{background:var(--surface-2)}.seg a[aria-current=true]{background:var(--ink);color:#fff}
+details{margin-top:var(--sp2)}summary{cursor:pointer;color:var(--blue);font-weight:600;min-height:32px;padding:4px 0;font-size:.86rem}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.8rem;color:var(--ink-2);margin-top:8px;list-style:none;padding:0}
+.legend li{display:flex;align-items:center;gap:6px}.sw{width:11px;height:11px;border-radius:3px;display:inline-block;flex:none}
 svg.chart{width:100%;height:auto;display:block}svg text{font-family:var(--font)}
+.pt .hit{fill:transparent}.pt .tip,.pt .guide,.pt .dot{opacity:0;pointer-events:none}.pt:hover .tip,.pt:hover .guide,.pt:hover .dot{opacity:1}
+.tip rect{fill:#0b1b33}.tip text{fill:#fff}.tip .tv{font-weight:700}.tip .tm{fill:#cdd6e4}
 .tl{display:grid;gap:8px}.tl .row{display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:center;font-size:.85rem}
-.footer{color:var(--ink-3);font-size:.78rem;padding:var(--sp5);border-top:1px solid var(--line);margin-top:var(--sp5)}
-.pipeline{display:grid;gap:6px}.pipeline .st{display:grid;grid-template-columns:28px minmax(130px,200px) 1fr;gap:10px;align-items:center;font-size:.88rem}
-.pipeline .st .no{width:24px;height:24px;border-radius:50%;background:var(--neutral-bg);display:grid;place-items:center;font-size:.75rem;font-weight:700;color:var(--ink-2)}
-.pipeline .bars{position:relative;height:24px;background:var(--surface-2);border-radius:5px;overflow:hidden;display:flex}
-.pipeline .bars i{display:block;height:100%}.pipeline .nums{font-size:.78rem;color:var(--ink-3);margin:2px 0 4px 38px}
-.status-pill{font-size:.76rem}
-@media (max-width:980px){
-.shell{display:block}.side{display:none}
-.mobnav{display:block;background:#0f1b2d;position:sticky;top:0;z-index:30}
-.mobnav .brandrow{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;color:#fff}
-.mobnav .brandrow a{color:#fff;text-decoration:none;font-weight:650}
-.mobnav ul{display:flex;gap:6px;list-style:none;margin:0;padding:0 10px 10px;overflow-x:auto;-webkit-overflow-scrolling:touch}
-.mobnav li a{display:block;white-space:nowrap;color:#dfe5ee;text-decoration:none;padding:10px 14px;border-radius:999px;border:1px solid #33466a;min-height:44px;line-height:24px}
-.mobnav li a[aria-current=page]{background:#1b4fb0;border-color:#1b4fb0;color:#fff}
-.mobnav button{background:transparent;color:#fff;border:1px solid #4b5f82;border-radius:8px;padding:8px 12px;font:inherit;min-height:40px}
-.topbar{position:static;padding:var(--sp3) var(--sp4)}.content{padding:var(--sp4)}
-.g-main{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:560px){h1{font-size:1.25rem}.metric .v{font-size:1.2rem}.card{padding:var(--sp3)}.content{padding:var(--sp3)}
-.pipeline .st{grid-template-columns:24px 1fr}.pipeline .st .bars{grid-column:1 / -1}dl.kv{grid-template-columns:1fr}
-.g-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}th,td{padding:8px 7px}}
-@media (prefers-reduced-motion:no-preference){.meter .fill,.pipeline .bars i{transition:width .3s ease}}
-@media print{.side,.mobnav,.topbar{display:none}.shell{display:block}}
+.footer{color:var(--ink-3);font-size:.76rem;padding:var(--sp5);border-top:1px solid var(--line);margin-top:var(--sp5);max-width:1360px;margin-left:auto;margin-right:auto}
+.flow{display:grid;gap:0}.flow .st{display:grid;grid-template-columns:30px minmax(120px,190px) minmax(0,1fr) minmax(130px,auto);gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line-2);font-size:.86rem}
+.flow .st:first-child{border-top:0}
+.flow .no{width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:.72rem;font-weight:700}
+.flow .nm strong{display:block}.flow .nm span{color:var(--ink-3);font-size:.75rem}
+.flow .bars{position:relative;height:22px;background:var(--surface-2);border-radius:5px;overflow:hidden;display:flex}.flow .bars i{display:block;height:100%}
+.flow .cnt{text-align:right;font-variant-numeric:tabular-nums}.flow .cnt b{font-size:1.1rem}.flow .cnt span{display:block;font-size:.74rem;color:var(--ink-3)}
+.flow .why{grid-column:3 / -1;font-size:.76rem;color:var(--ink-3);margin-top:-4px}
+.gauge{padding:12px 0;border-top:1px solid var(--line-2)}.gauge:first-child{border-top:0;padding-top:0}
+.gauge .gh{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}.gauge .gh strong{font-size:.9rem}
+.gauge .gv{display:flex;gap:16px;flex-wrap:wrap;font-size:.8rem;color:var(--ink-2);margin:6px 0 4px}.gauge .gv b{color:var(--ink)}
+.gauge .gb{position:relative;height:12px;background:var(--neutral-bg);border-radius:6px;overflow:visible}
+.gauge .gf{height:100%;border-radius:6px}.gf.ok{background:var(--c2)}.gf.warn{background:var(--c3)}.gf.bad{background:#d13b33}.gf.idle{background:var(--ink-3)}
+.gauge .gz{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,rgba(209,59,51,.18) 0 4px,rgba(209,59,51,.05) 4px 8px)}
+.gauge .gl{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.gauge .gs{display:flex;justify-content:space-between;font-size:.7rem;color:var(--ink-3);margin-top:3px}
+.news{list-style:none;margin:0;padding:0}.news li{padding:12px 0;border-top:1px solid var(--line-2)}.news li:first-child{border-top:0;padding-top:0}
+.news .meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:.76rem;color:var(--ink-3);margin-bottom:3px}
+.news .hl{font-weight:640;color:var(--ink);text-decoration:none;font-size:.95rem;line-height:1.35}.news .hl:hover{text-decoration:underline}
+.news .sm{color:var(--ink-2);font-size:.84rem;margin:3px 0}.news .ft{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:.78rem;margin-top:4px}
+.cand{padding:14px 0;border-top:1px solid var(--line-2)}.cand:first-child{border-top:0;padding-top:0}
+.cand .ch{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.cand .sc{margin-left:auto;font-variant-numeric:tabular-nums;font-size:.84rem;color:var(--ink-2)}
+.cand .hl{margin:4px 0;font-weight:620}.cand .ev{font-size:.84rem;color:var(--ink-2);border-left:3px solid var(--line);padding-left:10px;margin:6px 0}
+.cand .why{font-size:.82rem;color:var(--ink-3)}
+.idx{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.idx div{border:1px dashed #cfd6e2;border-radius:var(--r-sm);padding:10px 12px;background:var(--surface-2)}.idx b{display:block;font-size:.84rem}.idx span{font-size:.76rem;color:var(--ink-3)}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.nav a,.more>summary{padding:0 9px;font-size:.84rem}}
+@media (max-width:900px){.nav{display:none}.menu{display:block}.acct .who{display:none}.bar{padding:0 14px;gap:10px;height:52px}
+.strip .in{padding:7px 14px}.content{padding:var(--sp4)}.g-main,.g-side{grid-template-columns:minmax(0,1fr)}.brand small{display:none}}
+@media (max-width:620px){h1{font-size:1.2rem}.card{padding:var(--sp3)}.content{padding:var(--sp3)}.kpi{padding:12px}.kpi svg{width:44px}.kpi .v{font-size:1.2rem}
+.flow .st{grid-template-columns:26px minmax(0,1fr) auto}.flow .bars{grid-column:1 / -1;order:5}.flow .why{grid-column:1 / -1}
+dl.kv{grid-template-columns:1fr}.strip .clock{width:100%}
+.wrap table.stack,table.stack tbody,table.stack tr,table.stack td{display:block;width:100%}
+table.stack thead{position:absolute;left:-9999px}
+table.stack tr{border:1px solid var(--line);border-radius:var(--r-sm);padding:6px 10px;margin-bottom:8px;background:#fff}
+table.stack td{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px dashed var(--line-2);text-align:right!important}
+table.stack td:last-child{border-bottom:0}table.stack td::before{content:attr(data-label);color:var(--ink-3);font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;font-weight:650;text-align:left;flex:none;max-width:45%}
+svg.chart .ax{font-size:21px}svg.chart .xt.opt{display:none}svg.chart .tip text{font-size:20px}}
+@media (max-width:420px){.acct .av{display:none}.bar{gap:8px;padding:0 10px}.brand{font-size:.86rem;gap:8px}.brand .mark{width:24px;height:24px}.acct button,.menu>summary{padding:6px 9px}}
+@media (prefers-reduced-motion:no-preference){.gf,.flow .bars i{transition:width .3s ease}}
+@media print{.top,.strip{display:none}}
 """
 
 PAL = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "var(--c6)", "var(--c7)"]
@@ -300,10 +339,10 @@ def data_table(columns: Sequence[Tuple[str, str, bool]], rows: Sequence[Sequence
             head.append('<th scope="col"%s>%s</th>' % (cls, esc(label)))
     body = []
     for r in rows:
-        cells = "".join("<td%s>%s</td>" % (' class="n"' if columns[i][2] else "", c) for i, c in enumerate(r))
+        cells = "".join('<td%s data-label="%s">%s</td>' % (' class="n"' if columns[i][2] else "", esc(columns[i][1]), c) for i, c in enumerate(r))
         body.append("<tr>%s</tr>" % cells)
     cap = "<caption>%s</caption>" % esc(caption) if caption else ""
-    return '<div class="wrap" tabindex="0" role="region" aria-label="%s"><table>%s<thead><tr>%s</tr></thead><tbody>%s</tbody></table></div>' % (
+    return '<div class="wrap" tabindex="0" role="region" aria-label="%s"><table class="stack">%s<thead><tr>%s</tr></thead><tbody>%s</tbody></table></div>' % (
         esc(caption or "Data table"), cap, "".join(head), "".join(body))
 
 
@@ -351,51 +390,6 @@ def _table_alt(caption: str, head: Sequence[str], rows: Sequence[Sequence[str]])
     tb = "".join("<tr>%s</tr>" % "".join("<td>%s</td>" % esc(c) for c in r) for r in rows)
     return ('<details><summary>Show the chart as a table</summary><div class="wrap"><table><caption>%s</caption>'
             '<thead><tr>%s</tr></thead><tbody>%s</tbody></table></div></details>') % (esc(caption), th, tb)
-
-
-def line_chart(series: List[Tuple[datetime, Decimal]], base: Optional[Decimal], label: str, scale: Decimal = D(1),
-               base_label: str = "start") -> str:
-    if len(series) < 2:
-        return empty_state("Not enough history to draw a line", "Need at least two readings. %s reading%s so far; none are invented." % (
-            len(series), "" if len(series) == 1 else "s"))
-    vals = [v * scale for _, v in series]
-    b = base * scale if base is not None else None
-    lo, hi = min(vals + ([b] if b is not None else [])), max(vals + ([b] if b is not None else []))
-    span = (hi - lo) or D(1)
-    pad = span * D("0.1")
-    lo, hi = lo - pad, hi + pad
-    W, H, L, R, T, B = 640, 240, 84, 14, 12, 30
-    t0, t1 = series[0][0].timestamp(), series[-1][0].timestamp()
-    tspan = (t1 - t0) or 1
-
-    def X(ts: datetime) -> float:
-        return L + (ts.timestamp() - t0) / tspan * (W - L - R)
-
-    def Y(v: Decimal) -> float:
-        return T + float((hi - v) / (hi - lo)) * (H - T - B)
-    pts = " ".join("%.1f,%.1f" % (X(ts), Y(v * scale)) for ts, v in series)
-    area = "%.1f,%.1f %s %.1f,%.1f" % (X(series[0][0]), H - B, pts, X(series[-1][0]), H - B)
-    summary = "%s from %s to %s over %d readings; lowest %s, highest %s%s. The vertical axis is zoomed to this range and does not start at zero." % (
-        label, money(vals[0]), money(vals[-1]), len(vals), money(min(vals)), money(max(vals)),
-        "; %s value %s" % (base_label, money(b)) if b is not None else "")
-    ticks = "".join('<line x1="%d" x2="%d" y1="%.1f" y2="%.1f" stroke="#ebe8e1"/><text x="%d" y="%.1f" font-size="11" fill="#5d6675" text-anchor="end">%s</text>' % (
-        L, W - R, Y(v), Y(v), L - 8, Y(v) + 4, esc(money(v))) for v in (lo + pad, (lo + hi) / 2, hi - pad))
-    baseline = ""
-    if b is not None:
-        baseline = ('<line x1="%d" x2="%d" y1="%.1f" y2="%.1f" stroke="#5d6675" stroke-dasharray="5 4"/>'
-                    '<text x="%d" y="%.1f" font-size="11" fill="#46505f">%s %s</text>') % (L, W - R, Y(b), Y(b), L + 4, Y(b) - 5, esc(base_label), esc(money(b)))
-    step = max(1, len(series) // 40)
-    dots = "".join('<circle cx="%.1f" cy="%.1f" r="9" fill="transparent" tabindex="-1"><title>%s: %s</title></circle>' % (
-        X(ts), Y(v * scale), esc(fts(ts.isoformat())), esc(money(v * scale))) for ts, v in series[::step])
-    last = series[-1]
-    endpt = '<circle cx="%.1f" cy="%.1f" r="4" fill="#1b4fb0"/>' % (X(last[0]), Y(last[1] * scale))
-    rng = "%s to %s" % (fts(series[0][0].isoformat()), fts(series[-1][0].isoformat()))
-    svg = ('<svg class="chart" viewBox="0 0 %d %d" role="img" aria-labelledby="lc-t lc-d"><title id="lc-t">%s over time</title><desc id="lc-d">%s</desc>%s%s'
-           '<polygon points="%s" fill="#1b4fb0" opacity=".07"/><polyline points="%s" fill="none" stroke="#1b4fb0" stroke-width="2.5" stroke-linejoin="round"/>%s%s'
-           '<text x="%d" y="%d" font-size="11" fill="#5d6675">%s</text><text x="%d" y="%d" font-size="11" fill="#5d6675" text-anchor="end">%s</text></svg>') % (
-        W, H, esc(label), esc(summary), ticks, baseline, area, pts, endpt, dots, L, H - 8, esc(fts(series[0][0].isoformat())), W - R, H - 8, esc(fts(series[-1][0].isoformat())))
-    rows = [(fts(ts.isoformat()), money(v * scale)) for ts, v in series[:: max(1, len(series) // 30)]]
-    return svg + '<p class="small">Range shown: %s. %d readings recorded.</p>' % (esc(rng), len(series)) + _table_alt(summary, ("Time", "Value"), rows)
 
 
 def COL(label: str, n: int) -> str:
@@ -447,24 +441,6 @@ def stacked_bar(parts: Sequence[Tuple[str, Decimal, str, str]], title: str) -> s
     return svg + legend([(c, "%s %s (%.1f%%)" % (lab, txt, float(val / total * 100))) for lab, val, txt, c in parts])
 
 
-def hbars(items: Sequence[Tuple[str, Decimal, str]], title: str, empty: str = "No data yet.", colour: str = "#1b4fb0") -> str:
-    items = [i for i in items if i[1] >= 0]
-    if not items or all(i[1] == 0 for i in items):
-        return empty_state("Nothing to chart", empty)
-    top = max(i[1] for i in items) or D(1)
-    rowh, W, L = 30, 520, 190
-    H = rowh * len(items) + 8
-    out = []
-    for n, (lab, val, txt) in enumerate(items):
-        y = 4 + n * rowh
-        bw = float(val / top) * (W - L - 70)
-        out.append('<text x="%d" y="%d" font-size="12" fill="#0f1b2d" text-anchor="end">%s</text><rect x="%d" y="%d" width="%.1f" height="18" rx="3" fill="%s"><title>%s: %s</title></rect>'
-                   '<text x="%.1f" y="%d" font-size="12" fill="#46505f">%s</text>' % (L - 8, y + 14, esc(lab[:30]), L, y + 1, max(bw, 1.5), colour, esc(lab), esc(txt), L + bw + 6, y + 14, esc(txt)))
-    desc = "; ".join("%s %s" % (lab, txt) for lab, _, txt in items)
-    return ('<svg class="chart" viewBox="0 0 %d %d" role="img" aria-label="%s"><desc>%s</desc>%s</svg>' % (W, H, esc(title), esc(desc), "".join(out))
-            + _table_alt(title, ("Item", "Value"), [(lab, txt) for lab, _, txt in items]))
-
-
 def columns(items: Sequence[Tuple[str, Decimal, str]], title: str, empty: str = "No data yet.", colour: str = "#1b4fb0",
             marker: Optional[Tuple[int, str]] = None) -> str:
     """Vertical bars for a small ordered series (days, hours, score buckets). marker=(index, label) draws a threshold line."""
@@ -489,26 +465,6 @@ def columns(items: Sequence[Tuple[str, Decimal, str]], title: str, empty: str = 
     desc = "; ".join("%s %s" % (lab, txt) for lab, _, txt in items)
     return ('<svg class="chart" viewBox="0 0 %d %d" role="img" aria-label="%s"><desc>%s</desc>%s</svg>' % (W, H, esc(title), esc(desc), "".join(out))
             + _table_alt(title, ("Bucket", "Value"), [(lab, txt) for lab, _, txt in items]))
-
-
-def funnel_chart(stages: Sequence[Dict[str, Any]]) -> str:
-    """stages: label, n_in, n_pass, n_rej, n_wait, reasons{reason:count}. Pure HTML/CSS bars, with a table fallback."""
-    if not stages or stages[0]["n_in"] == 0:
-        return empty_state("No news has entered the pipeline", "Nothing has been ingested yet, so there is nothing to count. Counts below are never estimated.")
-    top = max(s["n_in"] for s in stages) or 1
-    out = []
-    for i, s in enumerate(stages, 1):
-        wp, wr, ww = (s["n_pass"] / top * 100, s["n_rej"] / top * 100, s["n_wait"] / top * 100)
-        reasons = ", ".join("%s ×%d" % (k, v) for k, v in sorted(s["reasons"].items(), key=lambda kv: -kv[1])[:4])
-        out.append('<div class="st"><span class="no">%d</span><strong>%s</strong><div class="bars" role="img" aria-label="%s: %d in, %d passed, %d rejected, %d waiting">'
-                   '<i style="width:%.2f%%;background:var(--c2)" title="Passed %d"></i><i style="width:%.2f%%;background:#c0392b" title="Rejected %d"></i><i style="width:%.2f%%;background:#c98a12" title="Awaiting %d"></i></div></div>'
-                   '<div class="nums">%d in &middot; <strong class="pos">%d passed</strong> &middot; <strong class="neg">%d rejected</strong>%s%s</div>' % (
-                       i, esc(s["label"]), esc(s["label"]), s["n_in"], s["n_pass"], s["n_rej"], s["n_wait"], wp, s["n_pass"], wr, s["n_rej"], ww, s["n_wait"],
-                       s["n_in"], s["n_pass"], s["n_rej"], (" &middot; %d awaiting" % s["n_wait"]) if s["n_wait"] else "", (" &middot; why: " + esc(reasons)) if reasons else ""))
-    lg = legend([("var(--c2)", "Passed this stage"), ("#c0392b", "Rejected at this stage"), ("#c98a12", "Awaiting a decision")])
-    tbl = _table_alt("News-to-trade decision pipeline", ("Stage", "In", "Passed", "Rejected", "Awaiting", "Rejection reasons"),
-                     [(s["label"], str(s["n_in"]), str(s["n_pass"]), str(s["n_rej"]), str(s["n_wait"]), ", ".join("%s x%d" % kv for kv in sorted(s["reasons"].items(), key=lambda kv: -kv[1]))) for s in stages])
-    return '<div class="pipeline">%s</div>%s%s' % ("".join(out), lg, tbl)
 
 
 def deadline_timeline(sessions: Sequence[Tuple[str, str, str]], markers: Sequence[Tuple[str, int, str]], title: str) -> str:
@@ -552,26 +508,225 @@ def timeline_dots(points: Sequence[Tuple[datetime, str]], t0: datetime, t1: date
 # ---------------------------------------------------------------------------------------------
 # shell
 # ---------------------------------------------------------------------------------------------
+def page_head(title: str, lead: str = "", right: str = "") -> str:
+    return '<div class="pagehead"><div><h1>%s</h1>%s</div><div>%s</div></div>' % (esc(title), "<p>%s</p>" % esc(lead) if lead else "", right)
+
+
+# ---- new chart + component code (spliced into ui_kit.py) ----------------------------------------------------------
+_UID = [0]
+
+
+def _uid(p: str = "c") -> str:
+    _UID[0] += 1
+    return "%s%d" % (p, _UID[0])
+
+
+POS_HEX, NEG_HEX, FLAT_HEX = "#0a7347", "#b8261f", "#1f4fd1"
+
+
+def _tick_time(ts: datetime, span_s: float) -> str:
+    t = ts.astimezone(cal.NY)
+    return t.strftime("%H:%M") if span_s <= 36 * 3600 else t.strftime("%d %b")
+
+
+def line_chart(series: List[Tuple[datetime, Decimal]], base: Optional[Decimal], label: str, scale: Decimal = D(1),
+               base_label: str = "start", fmt: Any = None, refs: Sequence[Tuple[Decimal, str]] = (), colour: Optional[str] = None) -> str:
+    """Time-series line with axes, reference lines and CSS-only hover tooltips. Real readings only; `refs` are (value, label) in display units."""
+    fmt = fmt or money
+    if len(series) < 2:
+        return empty_state("Not enough history to draw a line", "Need at least two readings. %s reading%s so far; none are invented." % (
+            len(series), "" if len(series) == 1 else "s"))
+    vals = [v * scale for _, v in series]
+    b = base * scale if base is not None else None
+    extra = ([b] if b is not None else []) + [r[0] for r in refs]
+    lo, hi = min(vals + extra), max(vals + extra)
+    flat = max(vals) == min(vals)
+    span = (hi - lo) or max(abs(hi) * D("0.002"), D(1))
+    pad = span * D("0.14")
+    lo, hi = lo - pad, hi + pad
+    W, H, L, R, T, B = 640, 300, 84, 22, 18, 38
+    t0, t1 = series[0][0].timestamp(), series[-1][0].timestamp()
+    tspan = (t1 - t0) or 1
+
+    def X(ts: datetime) -> float:
+        return L + (ts.timestamp() - t0) / tspan * (W - L - R)
+
+    def Y(v: Decimal) -> float:
+        return T + float((hi - v) / (hi - lo)) * (H - T - B)
+    ref_base = b if b is not None else vals[0]
+    col = colour or (POS_HEX if vals[-1] > ref_base else NEG_HEX if vals[-1] < ref_base else FLAT_HEX)
+    uid = _uid("lc")
+    pts = " ".join("%.1f,%.1f" % (X(ts), Y(v * scale)) for ts, v in series)
+    area = "%.1f,%.1f %s %.1f,%.1f" % (X(series[0][0]), H - B, pts, X(series[-1][0]), H - B)
+    summary = "%s from %s to %s over %d readings; lowest %s, highest %s%s. The vertical axis is zoomed to this range and does not start at zero.%s" % (
+        label, fmt(vals[0]), fmt(vals[-1]), len(vals), fmt(min(vals)), fmt(max(vals)),
+        "; %s value %s" % (base_label, fmt(b)) if b is not None else "", " Every reading is identical, so the line is flat." if flat else "")
+    grid = []
+    for i in range(5):
+        v = lo + (hi - lo) * D(i) / D(4)
+        grid.append('<line x1="%d" x2="%d" y1="%.1f" y2="%.1f" stroke="#e6eaf1"/><text class="ax" x="%d" y="%.1f" font-size="12" fill="#586880" text-anchor="end">%s</text>' % (L, W - R, Y(v), Y(v), L - 10, Y(v) + 4, esc(fmt(v))))
+    xt = []
+    for i in range(5):
+        ts = datetime.fromtimestamp(t0 + tspan * i / 4, series[0][0].tzinfo)
+        xt.append('<text class="ax xt%s" x="%.1f" y="%d" font-size="12" fill="#586880" text-anchor="%s">%s</text>' % (
+            " opt" if i % 2 else "", L + (W - L - R) * i / 4, H - 12, "start" if i == 0 else ("end" if i == 4 else "middle"), esc(_tick_time(ts, tspan))))
+    reflines = []
+    for rv, rl in ([(b, "%s %s" % (base_label, fmt(b)))] if b is not None else []) + [(r[0], "%s %s" % (r[1], fmt(r[0]))) for r in refs]:
+        reflines.append('<line x1="%d" x2="%d" y1="%.1f" y2="%.1f" stroke="#3e4d64" stroke-width="1.2" stroke-dasharray="5 4"/><text class="ax" x="%d" y="%.1f" font-size="12" fill="#3e4d64">%s</text>' % (
+            L, W - R, Y(rv), Y(rv), L + 6, Y(rv) - 6, esc(rl)))
+    step = max(1, len(series) // 70)
+    idx = list(range(0, len(series), step))
+    if idx[-1] != len(series) - 1:
+        idx.append(len(series) - 1)
+    bw = (W - L - R) / max(len(idx) - 1, 1)
+    hover = []
+    for j, i in enumerate(idx):
+        ts, v = series[i][0], series[i][1] * scale
+        px, py = X(ts), Y(v)
+        d_txt = ""
+        if b is not None and b:
+            d_txt = "%s%s (%s%.2f%%) vs %s" % ("+" if v - b >= 0 else "-", fmt(abs(v - b)), "+" if v - b >= 0 else "-", abs(float((v - b) / b * 100)), base_label)
+        tw, th = 196, 62 if d_txt else 44
+        tx = px + 12 if px + 12 + tw <= W - R else px - 12 - tw
+        ty = T + 4
+        hover.append('<g class="pt" aria-hidden="true"><rect class="hit" x="%.1f" y="%d" width="%.1f" height="%d"/><line class="guide" x1="%.1f" x2="%.1f" y1="%d" y2="%d" stroke="#8a97ab" stroke-dasharray="3 3"/>'
+                     '<circle class="dot" cx="%.1f" cy="%.1f" r="5" fill="%s" stroke="#fff" stroke-width="2"/><g class="tip"><rect x="%.1f" y="%d" width="%d" height="%d" rx="6"/>'
+                     '<text class="tm" x="%.1f" y="%d" font-size="12">%s</text><text class="tv" x="%.1f" y="%d" font-size="15">%s</text>%s</g></g>' % (
+                         px - bw / 2, T, bw, H - T - B, px, px, T, H - B, px, py, col, tx, ty, tw, th, tx + 10, ty + 18, esc(fts(ts.isoformat())), tx + 10, ty + 38, esc(fmt(v)),
+                         ('<text class="tm" x="%.1f" y="%d" font-size="11.5">%s</text>' % (tx + 10, ty + 54, esc(d_txt))) if d_txt else ""))
+    lastp = series[-1]
+    endpt = '<circle cx="%.1f" cy="%.1f" r="4.5" fill="%s" stroke="#fff" stroke-width="2"/>' % (X(lastp[0]), Y(lastp[1] * scale), col)
+    svg = ('<svg class="chart" viewBox="0 0 %d %d" role="img" aria-labelledby="%s-t %s-d"><title id="%s-t">%s over time</title><desc id="%s-d">%s</desc>'
+           '<defs><linearGradient id="%s-g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="%s" stop-opacity=".16"/><stop offset="1" stop-color="%s" stop-opacity="0"/></linearGradient></defs>%s%s'
+           '<polygon points="%s" fill="url(#%s-g)"/><polyline points="%s" fill="none" stroke="%s" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>%s%s%s</svg>') % (
+        W, H, uid, uid, uid, esc(label), uid, esc(summary), uid, col, col, "".join(grid), "".join(reflines), area, uid, pts, col, endpt, "".join(hover), "".join(xt))
+    rng = "%s to %s" % (fts(series[0][0].isoformat()), fts(series[-1][0].isoformat()))
+    flat_note = ('<p class="small"><strong>No recorded movement.</strong> Every reading equals %s, so the line is flat because nothing changed, not because data is missing.</p>' % esc(fmt(vals[0]))) if flat else ""
+    rows = [(fts(ts.isoformat()), fmt(v * scale)) for ts, v in series[:: max(1, len(series) // 30)]]
+    return svg + flat_note + '<p class="small">Range shown: %s. %d readings recorded. Hover a point for the exact time and value.</p>' % (esc(rng), len(series)) + _table_alt(summary, ("Time", "Value"), rows)
+
+
+def sparkline(values: Sequence[Decimal], label: str, fmt: Any = None) -> str:
+    """Tiny trend line, drawn only when there are at least 3 real readings."""
+    fmt = fmt or money
+    if len(values) < 3:
+        return ""
+    vs = list(values)[-40:]
+    lo, hi = min(vs), max(vs)
+    W, H = 84, 30
+    rng = (hi - lo) or D(1)
+    pts = " ".join("%.1f,%.1f" % (2 + i * (W - 4) / (len(vs) - 1), 3 + float((hi - v) / rng) * (H - 6) if hi != lo else H / 2) for i, v in enumerate(vs))
+    col = POS_HEX if vs[-1] > vs[0] else NEG_HEX if vs[-1] < vs[0] else "#8a97ab"
+    return '<svg viewBox="0 0 %d %d" role="img" aria-label="%s: %d readings, from %s to %s"><polyline points="%s" fill="none" stroke="%s" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>' % (
+        W, H, esc(label), len(vs), esc(fmt(vs[0])), esc(fmt(vs[-1])), pts, col)
+
+
+def kpi_strip(cells: Sequence[Dict[str, Any]]) -> str:
+    out = []
+    for c in cells:
+        d = '<div class="d %s">%s</div>' % (c.get("cls", ""), c["detail"]) if c.get("detail") else ""
+        out.append('<div class="kpi"><div class="k">%s</div><div class="row"><div class="v num %s">%s</div>%s</div>%s</div>' % (esc(c["label"]), c.get("cls", ""), c["value"], c.get("spark", ""), d))
+    return '<section class="kpis" aria-label="Key figures">%s</section>' % "".join(out)
+
+
+def seg_links(items: Sequence[Tuple[str, str, bool]], label: str) -> str:
+    """items: (href, text, current). Plain links (no script); the current one is marked."""
+    return '<nav class="seg" aria-label="%s">%s</nav>' % (esc(label), "".join('<a href="%s"%s>%s</a>' % (esc(h), ' aria-current="true"' if cur else "", esc(t)) for h, t, cur in items))
+
+
+def gauge(label: str, value: Optional[Decimal], limit: Decimal, kind: str = "max", unit: str = "%", scale_max: Optional[Decimal] = None, calc: str = "", note: str = "") -> str:
+    """Limit gauge. kind="max": the value must stay at or below the limit. kind="min": it must stay at or above it (cash reserve).
+    Shows value, limit, headroom and a state that is never colour alone. Unknown stays unknown."""
+    lim_txt = ("Maximum " if kind == "max" else "Minimum ") + "{:.2f}{}".format(limit, unit)
+    calc_html = '<details><summary>How this is calculated</summary><p class="small">%s</p></details>' % esc(calc) if calc else ""
+    if value is None:
+        return ('<div class="gauge"><div class="gh"><strong>%s</strong>%s</div><div class="gv"><span>%s</span><span>Current <b>unknown</b></span></div><div class="gb" aria-hidden="true"></div>'
+                '<div class="small">%s</div>%s</div>') % (esc(label), chip("idle", "Unknown"), esc(lim_txt), esc(note or "No data yet, so no value is shown."), calc_html)
+    top = scale_max or max(limit * D("1.6"), value * D("1.1"), D(1))
+    w = float(min(value / top, D(1)) * 100)
+    lp = float(min(limit / top, D(1)) * 100)
+    if kind == "max":
+        state = "bad" if value > limit else ("warn" if value >= limit * D("0.8") else "ok")
+        room = limit - value
+        head = ("Headroom %.2f pts" % room) if room >= 0 else ("Over the limit by %.2f pts" % -room)
+        zone = '<div class="gz" style="left:%.1f%%;right:0"></div>' % lp
+    else:
+        state = "bad" if value < limit else ("warn" if value < limit * D("1.2") else "ok")
+        room = value - limit
+        head = ("Buffer above minimum %.2f pts" % room) if room >= 0 else ("Short of the minimum by %.2f pts" % -room)
+        zone = '<div class="gz" style="left:0;width:%.1f%%"></div>' % lp
+    word = {"ok": "Within limit", "warn": "Close to limit", "bad": "Breached"}[state]
+    return ('<div class="gauge"><div class="gh"><strong>%s</strong>%s</div><div class="gv"><span>Current <b class="num">%s%s</b></span><span>%s</span><span>%s</span></div>'
+            '<div class="gb" role="meter" aria-label="%s" aria-valuemin="0" aria-valuemax="%s" aria-valuenow="%s" aria-valuetext="%s">%s<div class="gf %s" style="width:%.1f%%"></div><div class="gl" style="left:%.1f%%" title="%s"></div></div>'
+            '<div class="gs"><span>0%s</span><span>%s</span></div><div class="small">%s</div>%s</div>') % (
+        esc(label), chip({"ok": "ok", "warn": "warn", "bad": "bad"}[state], word), "{:.2f}".format(value), esc(unit), esc(lim_txt), esc(head), esc(label), "%.2f" % top, "{:.2f}".format(value),
+        esc("%s; %s; %s" % (word, lim_txt, head)), zone, state, w, lp, esc(lim_txt), esc(unit), esc(("%.0f%s" % (top, unit))), esc(note), calc_html)
+
+
+def hbars(items: Sequence[Tuple[str, Decimal, str]], title: str, empty: str = "No data yet.", colour: str = "#1f4fd1", limit: Optional[Decimal] = None, limit_label: str = "limit") -> str:
+    items = [i for i in items if i[1] >= 0]
+    if not items or all(i[1] == 0 for i in items):
+        return empty_state("Nothing to chart", empty)
+    top = max(max(i[1] for i in items), (limit * D("1.25")) if limit else D(0)) or D(1)
+    rowh, W, L, RT = 34, 560, 96, 70
+    H = rowh * len(items) + 26
+    out = []
+    for n, (lab, val, txt) in enumerate(items):
+        y = 6 + n * rowh
+        bw = float(val / top) * (W - L - RT)
+        over = limit is not None and val > limit
+        out.append('<text class="ax" x="%d" y="%d" font-size="13" font-weight="650" fill="#0b1b33" text-anchor="end">%s</text><rect x="%d" y="%d" width="%.1f" height="20" rx="4" fill="%s"><title>%s: %s</title></rect>'
+                   '<text class="ax" x="%.1f" y="%d" font-size="13" fill="%s">%s%s</text>' % (L - 10, y + 15, esc(lab[:14]), L, y + 1, max(bw, 2), "#b8261f" if over else colour, esc(lab), esc(txt), L + bw + 8, y + 15, "#b8261f" if over else "#3e4d64", esc(txt), " (over limit)" if over else ""))
+    if limit is not None:
+        lx = L + float(limit / top) * (W - L - RT)
+        out.append('<line x1="%.1f" x2="%.1f" y1="2" y2="%d" stroke="#0b1b33" stroke-width="1.6" stroke-dasharray="5 4"/><text class="ax" x="%.1f" y="%d" font-size="12" font-weight="650" fill="#0b1b33" text-anchor="middle">%s</text>' % (lx, lx, H - 20, lx, H - 4, esc(limit_label)))
+    desc = "; ".join("%s %s" % (lab, txt) for lab, _, txt in items) + ("; %s" % limit_label if limit is not None else "")
+    return ('<svg class="chart" viewBox="0 0 %d %d" role="img" aria-label="%s"><desc>%s</desc>%s</svg>' % (W, H, esc(title), esc(desc), "".join(out))
+            + _table_alt(title, ("Item", "Value"), [(lab, txt) for lab, _, txt in items]))
+
+
+def funnel_chart(stages: Sequence[Dict[str, Any]]) -> str:
+    """Numbered decision flow. stages: label, hint, n_in, n_pass, n_rej, n_wait, reasons. Pure HTML/CSS with a table alternative."""
+    if not stages:
+        return empty_state("No pipeline data", "Nothing to show.")
+    note = empty_state("No news has entered the pipeline yet", "Every count below is a real zero, not an estimate.") if stages[0]["n_in"] == 0 else ""
+    top = max(s["n_in"] for s in stages) or 1
+    out = []
+    for i, s in enumerate(stages, 1):
+        wp, wr, ww = (s["n_pass"] / top * 100, s["n_rej"] / top * 100, s["n_wait"] / top * 100)
+        reasons = ", ".join("%s ×%d" % (k.replace("_", " "), v) for k, v in sorted(s["reasons"].items(), key=lambda kv: -kv[1])[:4])
+        hint = '<span>%s</span>' % esc(s["hint"]) if s.get("hint") else ""
+        side = '<span class="pos">%d rejected</span>' % s["n_rej"] if False else ""
+        out.append('<div class="st"><span class="no">%d</span><div class="nm"><strong>%s</strong>%s</div>'
+                   '<div class="bars" role="img" aria-label="%s: %d in, %d passed, %d rejected, %d waiting"><i style="width:%.2f%%;background:var(--c2)" title="Passed %d"></i><i style="width:%.2f%%;background:#d13b33" title="Rejected %d"></i><i style="width:%.2f%%;background:var(--c3)" title="Awaiting %d"></i></div>'
+                   '<div class="cnt"><b>%d</b> <span>of %d &middot; <span class="neg" style="display:inline">%d rejected</span>%s</span></div>%s</div>' % (
+                       i, esc(s["label"]), hint, esc(s["label"]), s["n_in"], s["n_pass"], s["n_rej"], s["n_wait"], wp, s["n_pass"], wr, s["n_rej"], ww, s["n_wait"],
+                       s["n_pass"], s["n_in"], s["n_rej"], (" &middot; %d waiting" % s["n_wait"]) if s["n_wait"] else "",
+                       ('<div class="why">Why: %s</div>' % esc(reasons)) if reasons else ""))
+    lg = legend([("var(--c2)", "Passed this stage"), ("#d13b33", "Rejected at this stage"), ("var(--c3)", "Awaiting a decision")])
+    tbl = _table_alt("News-to-trade decision pipeline", ("Stage", "In", "Passed", "Rejected", "Awaiting", "Rejection reasons"),
+                     [(s["label"], str(s["n_in"]), str(s["n_pass"]), str(s["n_rej"]), str(s["n_wait"]), ", ".join("%s x%d" % kv for kv in sorted(s["reasons"].items(), key=lambda kv: -kv[1]))) for s in stages])
+    return note + '<div class="flow">%s</div>%s%s' % ("".join(out), lg, tbl)
+
+
 def shell(title: str, body: str, nav: Sequence[Tuple[str, str, str]], active: str, who: str, role_label: str,
-          topbar_html: str, sub: str = "", signout: bool = True) -> str:
-    """nav: (href, label, key). `active` matches key. Returns a full HTML document."""
-    side_links = "".join('<a href="%s"%s>%s</a>' % (esc(h), ' aria-current="page"' if k == active else "", esc(lab)) for h, lab, k in nav)
-    mob_links = "".join('<li><a href="%s"%s>%s</a></li>' % (esc(h), ' aria-current="page"' if k == active else "", esc(lab)) for h, lab, k in nav)
-    out = ('<form method="post" action="/logout"><button type="submit">Sign out</button></form>') if signout else ""
-    mob_out = ('<form method="post" action="/logout" style="margin:0"><button type="submit">Sign out</button></form>') if signout else ""
+          topbar_html: str, sub: str = "", signout: bool = True, strip_kind: str = "") -> str:
+    """nav: (href, label, key). Keys "anand" and "family" go under a Views menu. Returns a full HTML document."""
+    link = lambda h, lab, k: '<a href="%s"%s>%s</a>' % (esc(h), ' aria-current="page"' if k == active else "", esc(lab))
+    primary = [n for n in nav if n[2] not in ("anand", "family")]
+    secondary = [n for n in nav if n[2] in ("anand", "family")]
+    nav_html = "".join(link(*n) for n in primary)
+    more = ('<details class="more"><summary>Views</summary><div class="pop">%s</div></details>' % "".join(link(*n) for n in secondary)) if secondary else ""
+    menu = '<details class="menu"><summary>Menu</summary><div class="pop" role="navigation" aria-label="Sections">%s</div></details>' % "".join(link(*n) for n in nav)
+    out = '<form method="post" action="/logout" style="margin:0"><button type="submit">Sign out</button></form>' if signout else ""
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             '<meta name="color-scheme" content="light"><title>%s – Anchorline Capital</title><style>%s</style></head><body>'
             '<a class="skip" href="#main">Skip to content</a>'
-            '<div class="mobnav"><div class="brandrow"><a href="/">Anchorline Capital</a>%s</div><nav aria-label="Sections"><ul>%s</ul></nav></div>'
-            '<div class="shell"><aside class="side"><a class="brand" href="/"><span class="mark" aria-hidden="true">⚓</span><span>Anchorline Capital<small>Paper-trading pilot</small></span></a>'
-            '<nav aria-label="Sections"><div class="nav-label">Workspaces</div>%s</nav>'
-            '<div class="who"><strong>%s</strong>%s%s</div></aside>'
-            '<div class="main"><div class="topbar" role="region" aria-label="System status">%s</div>'
+            '<header class="top"><div class="bar"><a class="brand" href="/"><span class="mark" aria-hidden="true">⚓</span><span>Anchorline Capital<small>Paper-trading pilot</small></span></a>%s'
+            '<nav class="nav" aria-label="Sections">%s%s</nav>'
+            '<div class="acct"><span class="av" aria-hidden="true">%s</span><div class="who"><strong>%s</strong><span>%s</span></div>%s</div></div></header>'
+            '<div class="strip %s" role="region" aria-label="System status"><div class="in">%s</div></div>'
             '<main id="main" class="content">%s</main>'
             '<div class="footer">Paper-trading pilot with pretend money in an Alpaca paper account. A learning exercise, not investment advice. '
-            'Read-only dashboard: nothing on these pages can place, change or cancel an order or change a policy.%s</div></div></div></body></html>') % (
-        esc(title), CSS, mob_out, mob_links, side_links, esc(who), esc(role_label), out, topbar_html, body, (" " + esc(sub)) if sub else "")
-
-
-def page_head(title: str, lead: str = "", right: str = "") -> str:
-    return '<div class="pagehead"><div><h1>%s</h1>%s</div><div>%s</div></div>' % (esc(title), "<p>%s</p>" % esc(lead) if lead else "", right)
+            'Read-only dashboard: nothing on these pages can place, change or cancel an order or change a policy.%s</div></body></html>') % (
+        esc(title), CSS, menu, nav_html, more, esc((who or "?")[:1].upper()), esc(who), esc(role_label), out, esc(strip_kind), topbar_html, body, (" " + esc(sub)) if sub else "")

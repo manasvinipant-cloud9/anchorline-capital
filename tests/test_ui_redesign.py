@@ -171,3 +171,57 @@ def test_skip_link_main_landmark_and_lang_present():
     r, c = traded()
     html = c.get("/portfolio", headers=hdr(TK)).text
     assert '<html lang="en"' in html and 'href="#main"' in html and 'id="main"' in html
+
+
+
+def history_rig():
+    """A rig with a held position and several snapshots at different prices, so history charts have real points."""
+    from datetime import timedelta
+    r, c = build()
+    r.enter("AAPL", "e1", "100")
+    for px in ("101", "103", "102", "105", "104"):
+        r.clock.advance(timedelta(minutes=1)) if hasattr(r.clock, "advance") else None
+        r.broker.set_price("AAPL", px)
+        r.store.insert_snapshot(r.clock.now(), r.broker.get_account(), r.broker.get_positions())
+    return r, c
+
+
+def test_risk_page_with_history_and_gauges_renders():
+    """Regression: the risk page once failed with a format-string error only when snapshot history existed."""
+    r, c = history_rig()
+    res = c.get("/risk", headers=hdr(TK))
+    assert res.status_code == 200
+    assert 'role="meter"' in res.text and "Minimum cash reserve" in res.text and "Maximum single stock" in res.text
+    assert "Risk history" in res.text
+
+
+def test_gauge_directions_are_correct():
+    from anchorline.ui_kit import gauge
+    low_cash = gauge("Minimum cash reserve", D("3"), D("5"), "min")
+    assert "Breached" in low_cash and "Short of the minimum" in low_cash          # insufficient reserve never looks healthy
+    ok_cash = gauge("Minimum cash reserve", D("40"), D("5"), "min")
+    assert "Within limit" in ok_cash and "Buffer above minimum" in ok_cash
+    over = gauge("Maximum single stock", D("12"), D("10"), "max")
+    assert "Breached" in over and "Over the limit" in over
+    assert "Unknown" in gauge("x", None, D("10"), "max")                           # unknown is never drawn as zero
+
+
+def test_equity_chart_has_axes_tooltips_and_a_table_alternative():
+    r, c = history_rig()
+    html = c.get("/karthik", headers=hdr(TK)).text
+    assert 'class="pt"' in html and 'class="tip"' in html and "Show the chart as a table" in html
+    assert "start $100,000.00" in html
+
+
+def test_position_page_draws_price_history_with_entry_reference():
+    r, c = history_rig()
+    html = c.get("/portfolio/position/1", headers=hdr(TK)).text
+    assert "Price since entry" in html and "entry price" in html
+
+
+def test_status_strip_shows_entries_state_and_pipeline_uses_required_stage_names():
+    r, c = build()
+    html = c.get("/decisions", headers=hdr(TK)).text
+    assert "Entries enabled" in html
+    for name in ("News ingested", "Accepted", "Extracted", "Evidence verified", "Scored", "Threshold passed", "Risk approved", "Order intent", "Submitted", "Filled / rejected"):
+        assert name in html, name
