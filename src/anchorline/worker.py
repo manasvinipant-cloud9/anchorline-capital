@@ -236,7 +236,7 @@ def main() -> None:  # pragma: no cover - local entrypoint
         lambda: {"entries_enabled": risk.policy.entries_enabled, "paused": risk.policy.paused, "version": risk.policy.version})))
     if env.get("NEWS_ENABLED", "false").lower() == "true":
         from .costs import CostLedger, PriceTable
-        from .edgar import EdgarSource, load_watchlist
+        from .edgar import DEFAULT_WATCHLIST, EdgarSource, load_watchlist
         from .extract import ExtractorError
         from .llm_extractor import AnthropicExtractor
         from .gemini_extractor import GeminiExtractor
@@ -252,7 +252,7 @@ def main() -> None:  # pragma: no cover - local entrypoint
         if not env.get("GEMINI_API_KEY" if provider == "gemini" else "ANTHROPIC_API_KEY"):
             raise SystemExit("NEWS_ENABLED with LLM_PROVIDER=%s needs its API key in the host environment. Not started." % provider)
         fetcher = SafeFetcher(make_urllib_transport(ua), allowed_domains=("sec.gov",))
-        watch = load_watchlist(fetcher, env.get("EDGAR_WATCHLIST", "AAPL,MSFT,NVDA,AMZN,GOOGL,META,TSLA,JPM").split(","))
+        watch = load_watchlist(fetcher, (env.get("EDGAR_WATCHLIST") or ",".join(DEFAULT_WATCHLIST)).split(","))
         if md is not None:  # only tradable, active US equities stay on the watchlist
             watch = {k: v for k, v in watch.items() if md.asset_tradable(k)}
         source = EdgarSource(fetcher, clock, watch)

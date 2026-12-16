@@ -1,4 +1,5 @@
 import json
+from datetime import timedelta
 from types import SimpleNamespace as NS
 
 import pytest
@@ -160,3 +161,15 @@ def test_large_index_is_fetched_with_a_bigger_limit_and_truncated_index_is_never
         return 200, {"content-type": "application/json"}, b"x" * (max_bytes + 1)
     s2 = src(r, big)
     assert s2.poll() == [] and s2.stats["index_too_large"] == 1
+
+
+def test_watchlist_sweep_is_rate_limited_to_one_per_interval():
+    r = Rig(et(12, 15, 9, 0))
+    log = []
+    s = src(r, sec_transport(log=log))
+    assert len(s.poll()) == 1
+    n = len(log)
+    s.seen.clear()
+    assert s.poll() == [] and len(log) == n  # within 10 min: no requests at all
+    r.clock.advance(timedelta(minutes=11))
+    assert len(s.poll()) == 1 and len(log) > n

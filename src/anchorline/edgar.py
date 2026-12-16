@@ -23,6 +23,11 @@ from .ssrf import SafeFetcher, UnsafeURL
 
 SEC_DOMAINS = ("sec.gov",)
 SOURCE_ID = "sec_edgar"
+# ~100 large, liquid US names (hand-written; each is still checked against Alpaca's tradable list at startup).
+DEFAULT_WATCHLIST = ("AAPL MSFT NVDA AMZN GOOGL META TSLA JPM V MA UNH XOM JNJ WMT PG HD COST ABBV BAC KO PEP MRK CVX AVGO LLY "
+                     "ORCL CRM ADBE NFLX AMD INTC CSCO QCOM TXN IBM GE CAT HON UPS BA DE LMT RTX MMM NKE MCD SBUX DIS CMCSA T VZ "
+                     "TMUS PFE TMO ABT DHR BMY AMGN GILD MDT ISRG CVS CI ELV WFC C GS MS AXP BLK SCHW USB PNC SPGI LOW TGT BKNG "
+                     "MU AMAT LRCX NOW INTU PYPL UBER PLTR PANW SHOP COP SLB OXY NEE DUK SO LIN PM MO F GM").split()
 INDEX_MAX_BYTES = 8_000_000  # JPMorgan's index alone exceeded 1 MB on 15 Dec 2026
 ITEM_LABELS = {"1.01": "material agreement", "1.02": "agreement terminated", "2.01": "acquisition or disposition",
                "2.02": "results of operations", "2.05": "exit costs", "2.06": "impairments", "3.01": "delisting notice",
@@ -76,9 +81,10 @@ def filing_url(cik: int, accession: str, doc: str) -> str:
 class EdgarSource:
     def __init__(self, fetcher: SafeFetcher, clock: Clock, watchlist: Dict[str, Tuple[int, str]], max_age_hours: int = 24,
                  forms: Sequence[str] = ("8-K",), min_interval_s: float = 0.25, exhibits: bool = True,
+                 min_poll_interval_s: float = 600.0,
                  sleep: Callable[[float], None] = time.sleep) -> None:
         self.f, self.clock, self.watch = fetcher, clock, watchlist
-        self.exhibits = exhibits
+        self.exhibits, self.min_poll, self._last_poll = exhibits, timedelta(seconds=min_poll_interval_s), None
         self.max_age, self.forms, self.gap, self.sleep = timedelta(hours=max_age_hours), tuple(forms), min_interval_s, sleep
         self.seen: set = set()
         self.stats: Dict[str, int] = {}
@@ -126,6 +132,9 @@ class EdgarSource:
     def poll(self) -> List[NewsItem]:
         items: List[NewsItem] = []
         now = self.clock.now()
+        if self._last_poll is not None and now - self._last_poll < self.min_poll:
+            return items  # be gentle with the SEC: one sweep of the watchlist per interval
+        self._last_poll = now
         for sym, (cik, name) in sorted(self.watch.items()):
             raw = self._get("https://data.sec.gov/submissions/CIK%010d.json" % cik, INDEX_MAX_BYTES)
             if raw is None:

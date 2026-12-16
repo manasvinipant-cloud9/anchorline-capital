@@ -27,6 +27,15 @@ Every claim below is either backed by a command you can re-run or is marked PEND
 | A real bug was found and fixed | JPMorgan's submissions index exceeded the 1 MB fetch limit and was truncated (unparseable). Index files now use an 8 MB limit and a truncated index is never parsed |
 | Gemini extraction works on a real filing | One NVIDIA 8-K: HTTP 200 after retrying a temporary 503; output passed the verbatim-evidence validator (`management`, `negative`, materiality 0.85). A negative event is correctly NOT bought (long-only). Quality across many filings is untested; the filing contents were read as given and not independently checked |
 
+### News-path live run, 16 Dec 2026 (scratch database, nothing bought)
+| Claim | Evidence |
+|---|---|
+| Whole chain works on real data | Alpaca universe (8,421 tradable NASDAQ/NYSE names) -> EDGAR filing -> ticker map -> Gemini -> evidence check -> stored signal (JPM 8-K, `neutral_event`, not bought) |
+| Watchlist of 98 large caps resolves | All 98 tickers resolved to CIKs; one sweep took 92 s and found 8 real 8-Ks from the previous day |
+| PR Newswire adds little for large caps | 20 live releases, 0 matched a tradable issuer exactly (small/foreign issuers). Kept as a low-cost extra |
+| Realistic volume | About 8 filings a day across 98 names, most of them officer changes or Reg FD notices, few price-moving. Reaching 20 completed trades in the 3 remaining sessions is UNLIKELY and is not promised; the 0.70 threshold is not lowered |
+| Known limit | The EDGAR sweep blocks the worker's job loop for ~90 s every 10 minutes (jobs run one after another), delaying the 60 s exit cycle by that much; not yet moved to its own thread |
+
 ## PENDING (needs something I do not have or must not do)
 | Item | Why pending |
 |---|---|
