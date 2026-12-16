@@ -56,6 +56,7 @@ class AuthConfig:
         self.tokens = {t: p for t, p in tokens.items() if len(t) >= MIN_TOKEN_LEN}  # short tokens are ignored
         self.secret = (secret or secrets.token_urlsafe(32)).encode()
         self.ephemeral_secret = secret is None
+        self.public = False  # True only for the hosted read-only snapshot, where the owner chose an open link (DASH_PUBLIC=true)
 
     @classmethod
     def from_env(cls, env: Dict[str, str]) -> "AuthConfig":
@@ -68,7 +69,9 @@ class AuthConfig:
             m = re.match(r"^DASH_TOKEN_FAMILY_F(\d\d)$", k)
             if m and v and FAMILY_RE.match("f" + m.group(1)):
                 toks[v] = Principal("family", "f" + m.group(1))
-        return cls(toks, env.get("DASH_SESSION_SECRET") or None)
+        cfg = cls(toks, env.get("DASH_SESSION_SECRET") or None)
+        cfg.public = env.get("DASH_PUBLIC", "").strip().lower() == "true"
+        return cfg
 
     def match(self, presented: str) -> Optional[Principal]:
         found = None
@@ -407,7 +410,10 @@ def install(app: FastAPI, store: Store, clock: Clock, auth: AuthConfig, entries_
             if p:
                 return p
         ck = request.cookies.get(COOKIE)
-        return auth.verify(ck, now) if ck else None
+        found = auth.verify(ck, now) if ck else None
+        if found is None and auth.public:
+            return Principal("karthik")  # open link: everyone sees the full read-only view
+        return found
 
     def denied(p: Optional[Principal]) -> Response:
         if p is None:

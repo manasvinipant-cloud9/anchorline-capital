@@ -143,3 +143,23 @@ def test_vercel_rewritten_paths_are_mapped_back_to_the_visitors_path(tmp_path):
     r = run(call(h, "GET", "/api/index/karthik"))
     assert r.status_code == 303 and r.headers["location"] == "/login"
     assert run(call(h, "GET", "/api/index")).text == run(call(h, "GET", "/")).text      # bare destination = site root
+
+
+def test_open_link_mode_needs_no_code_but_the_default_still_requires_one(tmp_path):
+    from anchorline.dashboard import Principal
+    blob = make_snapshot(source_db(tmp_path), False, datetime.now(timezone.utc))
+    closed, opened = host(Mem()), host(Mem())
+
+    def build_open(path, entries, published):
+        a = AuthConfig({TOKEN: Principal("karthik")}, "z" * 40)
+        a.public = True
+        return create_app(Store(path), clock=FixedClock(published), entries_enabled=entries, auth=a)
+    opened.build_inner = build_open
+    for h in (closed, opened):
+        run(call(h, "POST", "/ingest", blob, signed(blob)))
+    assert run(call(closed, "GET", "/karthik")).status_code == 303
+    pub = run(call(opened, "GET", "/karthik"))
+    assert pub.status_code == 200 and "SECRET" not in pub.text and "x@y.z" not in pub.text
+    assert run(call(opened, "GET", "/anand")).status_code == 200
+    assert run(call(opened, "GET", "/")).status_code == 303 and run(call(opened, "GET", "/")).headers["location"] == "/karthik"
+    assert AuthConfig.from_env({"DASH_PUBLIC": "true"}).public and not AuthConfig.from_env({}).public and not AuthConfig.from_env({"DASH_PUBLIC": "false"}).public

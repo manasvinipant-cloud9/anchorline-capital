@@ -41,7 +41,7 @@ def make_snapshot(db_path: str, entries_enabled: bool, now: datetime) -> bytes:
         dst = sqlite3.connect(tmp)
         src.backup(dst)
         src.close()
-        dst.execute("UPDATE inbound_email SET body=NULL, excerpt='', subject='[redacted]', from_display='', detail=NULL")
+        dst.execute("UPDATE inbound_email SET body=NULL, excerpt='', subject='[redacted]', from_addr='[redacted]', from_display='', detail=NULL")
         dst.execute("UPDATE outbox SET body_text='', body_html=NULL, recipient='[redacted]', receipt=NULL")
         dst.execute("CREATE TABLE snapshot_meta (published_at TEXT NOT NULL, entries_enabled INTEGER NOT NULL)")
         dst.execute("INSERT INTO snapshot_meta VALUES (?, ?)", (now.astimezone(timezone.utc).isoformat(), 1 if entries_enabled else 0))
