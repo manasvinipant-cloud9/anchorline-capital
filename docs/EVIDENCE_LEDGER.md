@@ -27,6 +27,16 @@ Every claim below is either backed by a command you can re-run or is marked PEND
 | A real bug was found and fixed | JPMorgan's submissions index exceeded the 1 MB fetch limit and was truncated (unparseable). Index files now use an 8 MB limit and a truncated index is never parsed |
 | Gemini extraction works on a real filing | One NVIDIA 8-K: HTTP 200 after retrying a temporary 503; output passed the verbatim-evidence validator (`management`, `negative`, materiality 0.85). A negative event is correctly NOT bought (long-only). Quality across many filings is untested; the filing contents were read as given and not independently checked |
 
+### Local run, 16 Dec 2026 (worker + web on the user's Mac, entries OFF)
+| Claim | Evidence |
+|---|---|
+| Worker and dashboard start with real paper keys, mailbox, EDGAR+RSS, Gemini | `/readyz` 200; jobs cycle, policy, email_poll, outbox, entries, news_poll, signals all `ok` |
+| First live news sweep | `EdgarSource polled=8 accepted=7 rejected=1; RssSource polled=2 accepted=2`; 10 stored events |
+| Kill and restart resumes | Worker stopped and restarted; `/readyz` 200 again; outbox still 1 row (no duplicate report) |
+| Late report | On first start the worker sent one `[TEST]` report for 15 Dec to the test address (catch-up of the missed 19:30 slot, test recipient only, not faculty). 15 Dec trading remains NOT RUN |
+| Mac sleep/closing the lid | Mitigated with `caffeinate`; not durable. A laptop is not a host |
+| Dashboard reachable by faculty | NO: bound to localhost only |
+
 ### Mailbox, 16 Dec 2026 (read-only so far)
 | Claim | Evidence |
 |---|---|
