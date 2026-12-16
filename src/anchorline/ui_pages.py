@@ -51,7 +51,7 @@ class Ctx:
             return [("/family/%s" % self.family, "My family view", "overview")]
         if self.role == "anand":
             return [("/anand", "Overview", "overview"), ("/portfolio", "Portfolio", "portfolio"), ("/risk", "Risk & Compliance", "risk"), ("/system", "System Monitor", "system")]
-        return [("/karthik", "Overview", "overview"), ("/portfolio", "Portfolio", "portfolio"), ("/market", "Market & News", "market"), ("/decisions", "AI Decisions", "decisions"),
+        return [("/karthik", "Overview", "overview"), ("/portfolio", "Portfolio", "portfolio"), ("/market", "Market & News", "market"), ("/news", "News Intelligence", "news"), ("/decisions", "AI Decisions", "decisions"),
                 ("/risk", "Risk & Compliance", "risk"), ("/system", "System Monitor", "system"), ("/anand", "Executive summary", "anand"), ("/family/f01", "Family view", "family")]
 
     def strip_kind(self) -> str:
@@ -602,7 +602,7 @@ def page_market(x: Ctx, q: Dict[str, str]) -> str:
                        "Held positions and every ticker named in ingested news.")
     cards_src = rows[:12]
     nl = news_list(x, [r["e"] for r in cards_src], sig_by_event)
-    return (page_head("Market & News", "Public news and SEC filings the system has ingested, and what the AI made of them.") + '<div class="grid g-2">%s%s</div>' % (status, ind) +
+    return (page_head("Market & News", "Public news and SEC filings the system has ingested, and what the AI made of them.", '<a class="btn" href="/news">Open News Intelligence Centre</a>') + '<div class="grid g-2">%s%s</div>' % (status, ind) +
             '<div class="mt">%s</div>' % watch + '<div class="grid g-side mt">%s%s</div>' % (chart_card("Latest news and filings", form + nl + ('<p class="small">Showing %d of %d matching items. Use the table below for the complete list.</p>' % (len(cards_src), len(rows))), "Select a headline for the original source text and the AI interpretation, kept apart."), act) +
             '<div class="mt">%s</div>' % chart_card("All news and filings (sortable)", table))
 

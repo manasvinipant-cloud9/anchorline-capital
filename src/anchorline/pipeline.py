@@ -55,9 +55,26 @@ class SignalEngine:
                                       created_at=self.clock.now(), scoring_version=self.cfg.version,
                                       prompt_version=PROMPT_VERSION, **extra)
         self.repo.update_cluster(c["id"], evaluated=1)
+        self._record_evidence(sid, c, ev)
         self.store.audit(self.clock.now(), "signal_logged", None, signal=sid, symbol=c["symbol"], decision=decision,
                          reason=reason)
         return sid
+
+    def _record_evidence(self, sid: int, c: dict, ev: dict) -> None:
+        """Traceability only: which articles stood behind this decision. Nothing here feeds the score or any gate."""
+        try:
+            from .news_intel_store import NewsIntelRepo
+            intel = NewsIntelRepo(self.store)
+            intel.add_evidence(sid, ev["id"], "primary")
+            for e in self.repo.events_for_cluster(c["id"]):
+                if e["id"] != ev["id"]:
+                    intel.add_evidence(sid, e["id"], "corroborating")
+            since = (self.clock.now() - timedelta(hours=24)).isoformat()
+            for e in [x for x in self.repo.all_events() if x["symbol"] == c["symbol"] and x["status"] == "accepted"
+                      and x["cluster_id"] != c["id"] and x["published_at"] >= since][-5:]:
+                intel.add_evidence(sid, e["id"], "context")
+        except Exception:  # an audit-trail problem must never change a trading decision
+            self.store.audit(self.clock.now(), "evidence_trace_failed", None, signal=sid)
 
     def _retry_or_give_up(self, c: dict, ev: dict, why: str) -> Optional[int]:
         attempts = c["attempts"] + 1

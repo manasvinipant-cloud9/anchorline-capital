@@ -9,6 +9,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
+from .news_intel_store import SCHEMA as NEWS_INTEL_SCHEMA
 from .news_store import SCHEMA as NEWS_SCHEMA
 from .phasec_store import SCHEMA as PHASEC_SCHEMA
 
@@ -123,6 +124,7 @@ class Store:
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
         self.conn.executescript(NEWS_SCHEMA)
+        self.conn.executescript(NEWS_INTEL_SCHEMA)
         self.conn.executescript(PHASEC_SCHEMA)
 
     def tx(self) -> _Tx:

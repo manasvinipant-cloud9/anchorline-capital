@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 from .clock import Clock
+from .news_intel_store import NewsIntelRepo
 from .news_store import NewsRepo
 from .store import Store
 
@@ -58,6 +59,13 @@ class NewsItem:
     body: str
     symbols_hint: Tuple[str, ...] = ()
     original_publisher: Optional[str] = None  # set when this is a syndicated copy
+    # optional provider-side facts, kept for display and audit (never used to pick a ticker)
+    summary: Optional[str] = None
+    language: str = "en"
+    related: Tuple[str, ...] = ()
+    sector: Optional[str] = None
+    category: Optional[str] = None
+    sentiment: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -120,6 +128,7 @@ class Ingestor:
     def __init__(self, store: Store, clock: Clock, mapper: TickerMapper, max_age_hours: int = 24,
                  future_tolerance_min: int = 5, cluster_similarity: float = 0.5) -> None:
         self.repo, self.clock, self.mapper = NewsRepo(store), clock, mapper
+        self.intel = NewsIntelRepo(store)
         self.max_age, self.future_tol, self.sim = timedelta(hours=max_age_hours), timedelta(minutes=future_tolerance_min), cluster_similarity
         self.store = store
 
@@ -130,12 +139,17 @@ class Ingestor:
             out[r] = out.get(r, 0) + 1
         return out
 
+    def _meta(self, it: NewsItem, eid: int, ok: bool = True) -> None:
+        self.intel.put_meta(eid, it.source_id, it.provider_id, it.language, it.summary, list(it.related or it.symbols_hint), it.sector,
+                            it.category, it.sentiment, "ok" if ok else "rejected_at_intake")
+
     def _reject(self, it: NewsItem, reason: str, now: datetime, canon: str, h: str) -> str:
-        self.repo.insert_event(
+        eid = self.repo.insert_event(
             source_id=it.source_id, provider_id=it.provider_id, canonical_url=canon, original_url=it.url, title=it.title[:300],
             publisher=it.publisher, original_publisher=it.original_publisher,
             published_at=it.published_at, first_seen_at=now, fetched_at=now, content_hash=h, body=it.body[:20000],
             symbol=None, cluster_id=None, status="rejected", reject_reason=reason)
+        self._meta(it, eid, False)
         return "rejected"
 
     def _one(self, it: NewsItem) -> str:
@@ -181,6 +195,7 @@ class Ingestor:
             published_at=it.published_at, first_seen_at=now, fetched_at=now, content_hash=h, body=it.body[:20000],
             symbol=m.symbol, cluster_id=cid, status="accepted", syndicated=syndicated,
             injection_flag=1 if _INJECTION.search(it.title + " " + it.body) else 0)
+        self._meta(it, eid)
         if cid is None:
             cid = self.repo.insert_cluster(symbol=m.symbol, first_seen_at=now, last_seen_at=now,
                                            title_tokens=" ".join(sorted(toks)))

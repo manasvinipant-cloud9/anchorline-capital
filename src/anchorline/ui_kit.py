@@ -150,6 +150,7 @@ h1{font-size:1.35rem;line-height:1.25;margin:0;letter-spacing:-.015em;font-weigh
 .grid{display:grid;gap:var(--sp4)}
 .g-2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
 .g-3{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.g-4{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
 .g-main{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
 .g-side{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
 .mt{margin-top:var(--sp4)}

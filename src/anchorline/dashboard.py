@@ -35,6 +35,7 @@ from .phasec_store import PhaseCRepo
 from .pilot import MISSED_SESSIONS
 from .sessions import pilot_sessions
 from .store import Store
+from .ui_news import page_centre, page_event, page_ticker
 from .ui_pages import (Ctx, overview_anand, overview_family, overview_karthik, page_candidate, page_decisions, page_market, page_news,
                        page_portfolio, page_position, page_risk, page_system)
 
@@ -314,6 +315,31 @@ def install(app: FastAPI, store: Store, clock: Clock, auth: AuthConfig, entries_
         if not allowed(p, ("karthik",)):
             return denied(p)
         return guarded(p, request, lambda x: x.page("Market & News", page_market(x, q_of(request)), "market"))
+
+    @app.get("/news", response_class=HTMLResponse)
+    def news_centre(request: Request):
+        p = principal(request)
+        if not allowed(p, ("karthik",)):
+            return denied(p)
+        return guarded(p, request, lambda x: x.page("News Intelligence", page_centre(x, q_of(request)), "news"))
+
+    @app.get("/news/event/{eid}", response_class=HTMLResponse)
+    def news_event_page(eid: str, request: Request):
+        p = principal(request)
+        if not allowed(p, ("karthik",)):
+            return denied(p)
+        if not eid.isdigit():
+            return not_found(p)
+        return guarded(p, request, lambda x: (lambda h: x.page("News event", h, "news") if h else not_found(p))(page_event(x, int(eid))))
+
+    @app.get("/news/ticker/{sym}", response_class=HTMLResponse)
+    def news_ticker_page(sym: str, request: Request):
+        p = principal(request)
+        if not allowed(p, ("karthik",)):
+            return denied(p)
+        if not re.fullmatch(r"[A-Za-z0-9.\-]{1,8}", sym):
+            return not_found(p)
+        return guarded(p, request, lambda x: (lambda h: x.page("Ticker news", h, "news") if h else not_found(p))(page_ticker(x, sym)))
 
     @app.get("/market/news/{eid}", response_class=HTMLResponse)
     def news_page(eid: str, request: Request):

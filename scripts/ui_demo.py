@@ -80,6 +80,25 @@ def build(state: str):
     sig(8, "DEMO4", "rejected", "0.5500", reject_reason="below_threshold", event_type="partnership")
     sig(9, "DEMO1", "rejected", None, reject_reason="llm_invalid_output:evidence_not_verbatim", direction=None, claim=None, event_type=None)
     sig(10, "DEMO3", "candidate", "0.7200", last_gate="risk:position_cap", event_type="equity_raise")
+    # news-intelligence layer: SYNTHETIC rows for visual QA only (DEMO tickers; nothing here came from a real provider)
+    from anchorline.news_classify import CLASS_VERSION, classify
+    from anchorline.news_intel_store import NewsIntelRepo
+    intel = NewsIntelRepo(store)
+    for e in repo.all_events():
+        c = classify(e["title"], e["body"], "sec_filing" if e["source_id"] == "sec_edgar" else "issuer_ir", bool(e["symbol"]))
+        if e["status"] == "accepted":
+            intel.put_class(e["id"], c["category"], c["importance"], c["scope"], list(c["matched"]) + [c["status"]], CLASS_VERSION, now)
+        intel.put_meta(e["id"], e["source_id"], e["provider_id"], "en", None, [e["symbol"]] if e["symbol"] else [], None, None, None, "ok")
+    for eid, a60, pre, ex, vr in ((1, "2.40", "0.10", "2.10", "1.80"), (2, "0.30", "0.60", "0.10", "0.90"), (5, "-0.20", "0.00", "-0.40", "1.10")):
+        intel.put_reaction(eid, repo.get_event(eid)["symbol"], "ok", now, ref_ts=now - timedelta(hours=eid), ref_price="100.00", pre_pct=pre, after_15m_pct=a60, after_60m_pct=a60, volume_ratio=vr,
+                           bench_symbol="SPY", bench_after_60m_pct="0.30", excess_60m_pct=ex, reaction_min=4, pattern="moved_after_news" if abs(float(a60)) >= 1 else "no_notable_move", bars_used=140)
+    intel.put_reaction(3, "DEMO3", "insufficient_data", now, note="no price bar within 10 minutes before the news (market closed or thin trading)")
+    intel.put_reaction(4, "DEMO3", "pending", now, note="hour after the news is not complete yet")
+    for k, (sid, st, n, calls, lat, err) in enumerate((("alpaca_news", "ok", 12, 2, 240, None), ("alpaca_news", "ok", 9, 2, 310, None), ("finnhub", "not_configured", 0, 0, None, None),
+                                                      ("benzinga", "disabled", 0, 0, None, None), ("massive_news", "rate_limited", 0, 1, 90, "http_429"))):
+        intel.add_run(now - timedelta(minutes=5 * (5 - k)), sid, st, n, n // 2, 0, n // 3, lat, calls, err)
+    for sg in repo.signals():
+        intel.add_evidence(sg["id"], sg["event_id"], "primary")
     PhaseCRepo(store).insert_policy_version(version=1, effective_at=now - timedelta(days=1), policy_json=json.dumps({"max_position_pct": "10", "cash_reserve_pct": "5"}), message_id=None, content_hash=None, previous_version=None,
                                             changes_json="{}", sender_evidence="initial defaults (no email)", validation="ok", created_at=now - timedelta(days=1))
     store.incident_add(now - timedelta(hours=2), "demo-1", "reconcile_mismatch_resolved", 1, note="synthetic")

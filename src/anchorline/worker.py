@@ -265,6 +265,10 @@ def main() -> None:  # pragma: no cover - local entrypoint
                                       allowed_domains=("prnewswire.com",), max_bytes=3_000_000)
             news_sources.append(RssSource(rss_fetcher, clock, universe))
             print("RSS: PR Newswire issuer releases ON; universe=%d tradable NASDAQ/NYSE names" % len(universe))
+        from .news_providers import build_providers
+        provs = build_providers(env, clock, sorted(watch))  # all OFF unless NEWS_<PROVIDER>_ENABLED=true AND the key is in the host environment
+        news_sources.extend(provs)
+        print("news providers: " + ", ".join("%s=%s" % (p.source_id, p.state()) for p in provs))
         engine = SignalEngine(store, clock, (GeminiExtractor() if provider == "gemini" else AnthropicExtractor()), md.context if md else (lambda sym: None),
                               ledger=CostLedger(store, clock), prices=PriceTable.from_env(dict(env)))
         if md is not None:
@@ -273,6 +277,9 @@ def main() -> None:  # pragma: no cover - local entrypoint
             entry = EntryEngine(store, clock, tm, risk, quotes, fetcher, day_start_equity(store, clock))
             jobs.append(IntervalJob("entries", 60, lambda: "entries=%d" % len(entry.enter_best())))
         jobs.append(IntervalJob("news_poll", 300, make_news_poll(store, clock, news_sources)))
+        if md is not None and env.get("NEWS_REACTIONS_ENABLED", "true").lower() == "true":
+            from .price_reaction import AlpacaBars, make_reaction_job
+            jobs.append(IntervalJob("news_reaction", 300, make_reaction_job(store, clock, AlpacaBars(settings))))
         jobs.append(IntervalJob("signals", 120, make_signal_job(engine)))
         print("news path ON: EDGAR 8-K for %s; entries job %s (and only if entries_enabled=true)" % (",".join(sorted(watch)), "ON" if md else "OFF (fake broker)"))
     stop = threading.Event()
