@@ -149,6 +149,11 @@ class SnapshotHost:
     async def __call__(self, scope: Dict[str, Any], receive: Callable, send: Callable) -> None:
         if scope["type"] != "http":
             return
+        scope = dict(scope)
+        for prefix in ("/api/index", "/api"):  # Vercel routes rewritten requests by their destination path: restore the visitor's path
+            if scope["path"] == prefix or scope["path"].startswith(prefix + "/"):
+                scope["path"] = scope["path"][len(prefix):] or "/"
+                break
         path, method = scope["path"], scope["method"]
         if path == "/ingest" and method == "POST":
             return await self._ingest(scope, receive, send)

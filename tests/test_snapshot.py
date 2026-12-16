@@ -132,3 +132,14 @@ def test_ingest_without_secret_fails_closed(tmp_path):
     blob = make_snapshot(source_db(tmp_path), False, datetime.now(timezone.utc))
     h = SnapshotHost(Mem(), {}, build)
     assert run(call(h, "POST", "/ingest", blob, signed(blob))).status_code == 503
+
+
+def test_vercel_rewritten_paths_are_mapped_back_to_the_visitors_path(tmp_path):
+    mem, blob = Mem(), make_snapshot(source_db(tmp_path), True, datetime.now(timezone.utc))
+    h = host(mem)
+    assert run(call(h, "GET", "/api/index/healthz")).json() == {"status": "ok"}
+    assert run(call(h, "GET", "/api/index/snapshot-status")).json()["has_snapshot"] is False
+    assert run(call(h, "POST", "/api/index/ingest", blob, signed(blob))).status_code == 200
+    r = run(call(h, "GET", "/api/index/karthik"))
+    assert r.status_code == 303 and r.headers["location"] == "/login"
+    assert run(call(h, "GET", "/api/index")).text == run(call(h, "GET", "/")).text      # bare destination = site root
