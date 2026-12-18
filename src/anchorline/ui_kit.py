@@ -469,6 +469,10 @@ text-shadow:0 1px 0 #cfd0d8,0 2px 0 #b5b6c0,0 3px 0 #9b9ca8,0 4px 0 #81828f,0 5p
 }
 @media (prefers-reduced-motion:reduce){.arrow .rise{stroke-dashoffset:0}.kpi .v,.hero .big .n{transform:rotateX(10deg) rotateY(-5deg)}}
 @media (max-width:620px){.rain.near{display:none}.hero .arrow{opacity:.7}.kpi .v{text-shadow:0 1px 0 #b5b6c0,0 2px 0 #81828f,0 3px 0 #4d4e59,0 5px 8px rgba(0,0,0,.5)}.kpi .v.pos{text-shadow:0 1px 0 #2fd486,0 2px 0 #18925a,0 3px 0 #0a4f31,0 5px 8px rgba(0,0,0,.5),0 0 18px rgba(45,255,154,.3)}.kpi .v.neg{text-shadow:0 1px 0 #ee5566,0 2px 0 #a82c3a,0 3px 0 #5a141d,0 5px 8px rgba(0,0,0,.5),0 0 18px rgba(255,77,94,.3)}}
+/* ===== NAV BREAKPOINT: collapse to the Menu button before the links can collide with the account block ===== */
+@media (min-width:1501px){.nav a,.more>summary{padding:0 9px}.acct .who span{display:none}}
+@media (max-width:1500px){.nav{display:none}.menu{display:block;margin-left:auto}.acct{margin-left:0}.brand small{display:block}}
+@media (max-width:900px){.brand small{display:none}}
 """
 
 PAL = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "var(--c6)", "var(--c7)"]
