@@ -15,7 +15,7 @@ from typing import Any, Callable, Dict, Optional, Tuple, Union
 
 from .news import norm_name, norm_text
 
-PROMPT_VERSION = "extract-v1"
+PROMPT_VERSION = "extract-v2"
 EVENT_TYPES = ("earnings", "guidance", "contract", "regulatory", "m_and_a", "capital_allocation",
                "management", "macro", "legal", "other_negative", "other")
 DIRECTIONS = ("positive", "negative", "neutral")
@@ -31,14 +31,38 @@ SYSTEM_PROMPT = (
     "expectation), uncertainty (0-1), priced_in_risk (0-1), thesis (why price may move), counter_thesis (strongest reason "
     "it may not), horizon_days (integer 1-3), expiry_hours (integer 1-72, how long the catalyst stays actionable), "
     "company_exposure (for macro news only: the specific mechanism linking it to this company, else null). "
-    "Do not invent consensus estimates. If the article does not support a field, lower materiality or use null." % ", ".join(EVENT_TYPES)
+    "Do not invent consensus estimates. If the article does not support a field, lower materiality or use null. "
+    "STRICT RULES that are checked by code after you reply: (1) event_type must be EXACTLY one of the listed values, written "
+    "as listed; never invent a label such as product_launch, and if nothing fits use other (product launches, openings, "
+    "awards and routine announcements are other). (2) evidence_excerpt must be ONE contiguous passage copied character for "
+    "character from the article: no ellipses, no joined fragments, no paraphrase, no edits to numbers or punctuation. Prefer "
+    "one complete sentence of 60-300 characters and never more than 450. (3) company_named must appear in the article exactly "
+    "as written. (4) Output the JSON object and nothing else: no code fences, no commentary." % ", ".join(EVENT_TYPES)
 )
 
+REPAIR_NOTES = {
+    "not_json": "it was not a single valid JSON object",
+    "not_an_object": "it was not a single JSON object",
+    "bad_event_type": "event_type was not exactly one of the allowed values (use other if none fit)",
+    "bad_direction": "direction must be positive, negative or neutral",
+    "bad_evidence_excerpt": "evidence_excerpt must be 20-500 characters; copy one single sentence of the article",
+    "evidence_not_verbatim": "evidence_excerpt was not ONE contiguous passage copied exactly from the article (no ellipses, no joined fragments, no paraphrase)",
+    "company_not_in_article": "company_named must be written exactly as it appears in the article",
+    "macro_without_company_exposure": "macro news needs company_exposure explaining the mechanism for this company",
+}
 
-def build_extraction_prompt(title: str, publisher: str, published_at: str, body: str) -> Tuple[str, str]:
+
+def repair_note(code: str) -> str:
+    """Fixed wording chosen by OUR validation code; model output is never echoed back to the model."""
+    return REPAIR_NOTES.get(code) or ("field %s was missing or out of range" % re.sub(r"[^a-z_]", "", code.replace("bad_", "", 1))[:40])
+
+
+def build_extraction_prompt(title: str, publisher: str, published_at: str, body: str, repair: Optional[str] = None) -> Tuple[str, str]:
     clean = body.replace("<<<ARTICLE>>>", "[removed]").replace("<<<END>>>", "[removed]")
     user = "Publisher: %s\nPublished: %s\nTitle: %s\n<<<ARTICLE>>>\n%s\n<<<END>>>" % (
         publisher.replace("\n", " "), published_at, title.replace("\n", " "), clean[:12000])
+    if repair:  # one retry only; the note is fixed text from our own validator
+        user += "\n\nYour previous reply was rejected by the validator because %s. Reply again with the corrected JSON object only." % repair
     return SYSTEM_PROMPT, user
 
 

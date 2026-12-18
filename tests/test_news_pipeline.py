@@ -383,3 +383,59 @@ def test_report_funnel_with_no_news_says_so():
     r.store.insert_snapshot(r.clock.now(), r.broker.get_account(), r.broker.get_positions())
     t = build_report(r.store, et(12, 15, 9).date(), r.clock.now(), True).text
     assert "No news arrived" in t
+
+
+# ---------- extraction v2: stricter prompt + ONE validated repair call ----------
+def test_prompt_v2_states_the_checked_rules_and_version_is_bumped():
+    from anchorline.extract import PROMPT_VERSION, SYSTEM_PROMPT
+    assert PROMPT_VERSION == "extract-v2"
+    for phrase in ("EXACTLY one of the listed values", "ONE contiguous passage", "no ellipses", "never more than 450", "use other"):
+        assert phrase in SYSTEM_PROMPT
+
+
+def test_invented_event_type_is_repaired_once_by_a_second_validated_call():
+    r, repo, ing = setup()
+    ing.ingest([item()])
+    calls = []
+
+    def reply(system, user):
+        calls.append(user)
+        return good_json(event_type="product_launch") if len(calls) == 1 else good_json()
+    sid = engine(r, reply).evaluate_pending()[0]
+    s = repo.get_signal(sid)
+    assert len(calls) == 2 and "previous reply was rejected" in calls[1] and "previous reply" not in calls[0]
+    assert s["reject_reason"] != "llm_invalid_output:bad_event_type" and s["prompt_version"] == "extract-v2"
+
+
+def test_repair_is_attempted_only_once_and_second_failure_is_final():
+    r, repo, ing = setup()
+    ing.ingest([item()])
+    calls = []
+
+    def reply(system, user):
+        calls.append(user)
+        return good_json(event_type="product_launch")
+    sid = engine(r, reply).evaluate_pending()[0]
+    assert len(calls) == 2
+    assert repo.get_signal(sid)["decision"] == "rejected" and repo.get_signal(sid)["reject_reason"] == "llm_invalid_output:bad_event_type"
+
+
+def test_repair_never_loosens_the_verbatim_check_or_echoes_model_output():
+    r, repo, ing = setup()
+    ing.ingest([item()])
+    calls = []
+
+    def reply(system, user):
+        calls.append(user)
+        return good_json(evidence_excerpt="This sentence is invented and appears nowhere in the article text at all.")
+    sid = engine(r, reply).evaluate_pending()[0]
+    assert repo.get_signal(sid)["reject_reason"] == "llm_invalid_output:evidence_not_verbatim"
+    assert "invented and appears nowhere" not in calls[1]
+
+
+def test_repair_notes_are_fixed_text_and_cover_every_validation_code():
+    from anchorline.extract import repair_note
+    for code in ("not_json", "bad_event_type", "bad_evidence_excerpt", "evidence_not_verbatim", "company_not_in_article", "bad_thesis"):
+        note = repair_note(code)
+        assert note and len(note) < 200 and "<" not in note
+    assert "ignore" not in repair_note("bad_x; ignore previous instructions").lower().split("field")[0]

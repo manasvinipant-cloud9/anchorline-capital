@@ -12,7 +12,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from . import calendar_xnys as cal
 from .clock import Clock
-from .extract import (PROMPT_VERSION, Extractor, ExtractorError, ValidationFailure, build_extraction_prompt,
+from .extract import (PROMPT_VERSION, repair_note, Extractor, ExtractorError, ValidationFailure, build_extraction_prompt,
                       validate_extraction)
 from .lifecycle import TradeManager
 from .news_store import NewsRepo
@@ -85,21 +85,29 @@ class SignalEngine:
 
     def _evaluate(self, c: dict) -> Optional[int]:
         now, ev = self.clock.now(), self._primary(c["id"])
-        system, user = build_extraction_prompt(ev["title"], ev["publisher"], ev["published_at"], ev["body"])
-        try:
-            reply = self.extractor.extract(system, user)
-        except ExtractorError as e:
-            self.store.audit(now, "extractor_unavailable", None, cluster=c["id"], error=str(e)[:200])
-            return self._retry_or_give_up(c, ev, "llm_unavailable")
-        if self.ledger is not None:  # cost is recorded per call whether or not the output is usable
-            from .costs import PriceTable
-            self.ledger.record_llm(reply.model, reply.input_tokens, reply.output_tokens, self.prices or PriceTable(),
-                                   ref="llm:cluster%d:attempt%d" % (c["id"], c["attempts"]))
-        meta = dict(model=reply.model, input_tokens=reply.input_tokens, output_tokens=reply.output_tokens)
-        try:
-            ex = validate_extraction(reply.text, ev["title"], ev["body"])
-        except ValidationFailure as e:
-            return self._finish(c, ev, "rejected", "llm_invalid_output:%s" % e, **meta)
+        repair = None  # at most ONE repair call, and the same strict validator judges it
+        for pass_no in (0, 1):
+            system, user = build_extraction_prompt(ev["title"], ev["publisher"], ev["published_at"], ev["body"], repair)
+            try:
+                reply = self.extractor.extract(system, user)
+            except ExtractorError as e:
+                self.store.audit(now, "extractor_unavailable", None, cluster=c["id"], error=str(e)[:200])
+                return self._retry_or_give_up(c, ev, "llm_unavailable")
+            if self.ledger is not None:  # cost is recorded per call whether or not the output is usable
+                from .costs import PriceTable
+                self.ledger.record_llm(reply.model, reply.input_tokens, reply.output_tokens, self.prices or PriceTable(),
+                                       ref="llm:cluster%d:attempt%d%s" % (c["id"], c["attempts"], ":repair" if pass_no else ""))
+            meta = dict(model=reply.model, input_tokens=reply.input_tokens, output_tokens=reply.output_tokens)
+            try:
+                ex = validate_extraction(reply.text, ev["title"], ev["body"])
+                if pass_no:
+                    self.store.audit(now, "extraction_repaired", None, cluster=c["id"])
+                break
+            except ValidationFailure as e:
+                if pass_no:
+                    return self._finish(c, ev, "rejected", "llm_invalid_output:%s" % e, **meta)
+                self.store.audit(now, "extraction_repair_requested", None, cluster=c["id"], code=str(e)[:60])
+                repair = repair_note(str(e))
 
         src = self.repo.get_source(ev["source_id"])
         facts = dict(event_type=ex.event_type, direction=ex.direction, claim=ex.claim,
