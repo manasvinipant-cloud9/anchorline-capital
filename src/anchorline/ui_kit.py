@@ -418,6 +418,24 @@ svg .ax{font-family:var(--font)}
 @keyframes herofade{to{opacity:.35;transform:translateY(24px)}}
 }}
 @media (max-width:620px){.hero .art{opacity:.5}.hero{border-radius:20px}.hero .cap{display:none}.hero h1{max-width:none}}
+/* ===== HEADER / STATUS STRIP POLISH (compact, calm, professional on phones and tablets) ===== */
+.chip.info{background:rgba(255,255,255,.06);color:#d9d9de;border-color:rgba(255,255,255,.12)}
+.chip.info::before{background:#9aa0ad}
+.strip .chips{gap:6px}
+.acct button,.menu>summary{border-radius:999px;font-weight:600;letter-spacing:.01em}
+.menu>summary::before{content:"";width:14px;height:10px;border-top:2px solid currentColor;border-bottom:2px solid currentColor;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat;flex:none}
+@media (max-width:900px){
+.bar{height:56px}
+.brand{font-size:1rem;min-width:0}.brand span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu{margin-left:auto}.acct{margin-left:0}
+.strip .in{padding:8px 14px;gap:6px 10px;justify-content:flex-start}
+.strip .clock{width:100%;font-size:.76rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-3)}
+.strip .clock b,.strip .clock strong{color:var(--ink-2)}
+.strip .chips{gap:5px}
+.strip .chip{font-size:.68rem;padding:1px 8px;line-height:1.55}
+.strip .chip::before{width:6px;height:6px}
+}
+@media (max-width:420px){.brand small{display:none}.acct button{padding:5px 11px;font-size:.8rem}}
 """
 
 PAL = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "var(--c6)", "var(--c7)"]
