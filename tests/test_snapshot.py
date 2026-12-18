@@ -163,3 +163,27 @@ def test_open_link_mode_needs_no_code_but_the_default_still_requires_one(tmp_pat
     assert run(call(opened, "GET", "/anand")).status_code == 200
     assert run(call(opened, "GET", "/")).status_code == 303 and run(call(opened, "GET", "/")).headers["location"] == "/karthik"
     assert AuthConfig.from_env({"DASH_PUBLIC": "true"}).public and not AuthConfig.from_env({}).public and not AuthConfig.from_env({"DASH_PUBLIC": "false"}).public
+
+
+def test_snapshot_withholds_licensed_news_text_but_keeps_other_sources(tmp_path):
+    path = source_db(tmp_path)
+    con = sqlite3.connect(path)
+    con.execute("INSERT OR REPLACE INTO source(id,name,kind) VALUES('alpaca_news','Alpaca News','licensed_news'),('prnewswire','PR Newswire','issuer_ir')")
+    for i, sid in enumerate(("alpaca_news", "prnewswire"), 1):
+        con.execute("INSERT INTO news_event(source_id,provider_id,canonical_url,original_url,title,publisher,first_seen_at,fetched_at,content_hash,body,symbol,status) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?, 'accepted')",
+                    (sid, "p%d" % i, "https://x.example/%d" % i, "https://x.example/%d" % i, "HEADLINE-%s" % sid, "pub",
+                     "2026-12-16T00:00:00+00:00", "2026-12-16T00:00:00+00:00", "h%d" % i, "BODY-%s" % sid, "AAPL"))
+        con.execute("INSERT INTO signal(cluster_id,event_id,symbol,url,decision,source_kind,evidence_excerpt,created_at) VALUES(?,?,?,?,?,?,?,?)",
+                    (i, i, "AAPL", "https://x.example/%d" % i, "rejected", "licensed_news" if i == 1 else "issuer_ir", "QUOTE-%s" % sid,
+                     "2026-12-16T00:00:00+00:00"))
+    con.commit()
+    con.close()
+    raw = gzip.decompress(make_snapshot(path, True, datetime.now(timezone.utc)))
+    out = tmp_path / "snap.db"
+    out.write_bytes(raw)
+    c = sqlite3.connect(str(out))
+    assert b"HEADLINE-alpaca_news" not in raw and b"BODY-alpaca_news" not in raw and b"QUOTE-alpaca_news" not in raw
+    assert c.execute("select title, body from news_event where source_id='prnewswire'").fetchone() == ("HEADLINE-prnewswire", "BODY-prnewswire")
+    assert c.execute("select evidence_excerpt from signal where source_kind='issuer_ir'").fetchone()[0] == "QUOTE-prnewswire"
+    assert c.execute("select count(*) from news_event where source_id='alpaca_news' and symbol='AAPL'").fetchone()[0] == 1  # id, symbol, link kept

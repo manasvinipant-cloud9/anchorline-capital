@@ -43,6 +43,11 @@ def make_snapshot(db_path: str, entries_enabled: bool, now: datetime) -> bytes:
         src.close()
         dst.execute("UPDATE inbound_email SET body=NULL, excerpt='', subject='[redacted]', from_addr='[redacted]', from_display='', detail=NULL")
         dst.execute("UPDATE outbox SET body_text='', body_html=NULL, recipient='[redacted]', receipt=NULL")
+        # Licensed news providers (kind 'licensed_news') do not allow their text to be shown to others: keep ids, symbols, times,
+        # links, our own classification and our own written claim/thesis, but withhold the licensed headline, body and quoted excerpt.
+        dst.execute("UPDATE news_event SET title='[headline withheld - licensed source]', body='' "
+                    "WHERE source_id IN (SELECT id FROM source WHERE kind='licensed_news')")
+        dst.execute("UPDATE signal SET evidence_excerpt='[withheld - licensed source]' WHERE source_kind='licensed_news'")
         dst.execute("CREATE TABLE snapshot_meta (published_at TEXT NOT NULL, entries_enabled INTEGER NOT NULL)")
         dst.execute("INSERT INTO snapshot_meta VALUES (?, ?)", (now.astimezone(timezone.utc).isoformat(), 1 if entries_enabled else 0))
         dst.commit()

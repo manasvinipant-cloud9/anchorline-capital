@@ -84,7 +84,7 @@ class Ctx:
 
     def banners(self) -> str:
         c = self.c
-        out = [alert("info", "Paper-trading pilot.", "Pretend money in an Alpaca paper account. Learning exercise, not investment advice. Data as of %s." % (fts(c["snap"]["ts"]) if c["snap"] else "no data yet"))]
+        out = []  # the info banner was removed on the owner's request; the status strip still shows the paper account and data age
         for s in c["stale"]:
             out.append(alert("warn", "Warning:", s, "alert"))
         return "".join(out)
