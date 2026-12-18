@@ -24,6 +24,9 @@ from .store import Store
 
 D = Decimal
 MAX_ATTEMPTS = 3
+# A wide spread is usually a pre-open or open-auction condition, not a verdict on the news. Re-check the same rule
+# with fresh quotes once per pass (about every 2 minutes) while the market is open. No threshold is changed.
+SPREAD_RETRIES = 20
 MarketFn = Callable[[str], Optional[MarketContext]]
 QuoteFn = Callable[[str], Optional[Quote]]
 
@@ -85,6 +88,8 @@ class SignalEngine:
 
     def _evaluate(self, c: dict) -> Optional[int]:
         now, ev = self.clock.now(), self._primary(c["id"])
+        if c["attempts"] > 0 and not cal.is_market_open(now):
+            return None  # a deferred item waits for the open: nothing can be bought before it, so do not burn attempts
         repair = None  # at most ONE repair call, and the same strict validator judges it
         for pass_no in (0, 1):
             system, user = build_extraction_prompt(ev["title"], ev["publisher"], ev["published_at"], ev["body"], repair)
@@ -125,6 +130,12 @@ class SignalEngine:
             return self._retry_or_give_up(c, ev, "no_market_data")
         age = now - datetime.fromisoformat(ev["published_at"])
         res = score_signal(ex, src["kind"], c["n_independent"], mkt, age, self.cfg, self.reliability(ev["source_id"]))
+        if res.reject_reason == "spread_too_wide":
+            nxt = c["attempts"] + 1 if cal.is_market_open(now) else max(1, c["attempts"])
+            if nxt < SPREAD_RETRIES:
+                self.repo.update_cluster(c["id"], attempts=nxt)
+                self.store.audit(now, "spread_deferred", None, cluster=c["id"], symbol=c["symbol"], attempt=nxt)
+                return None  # stays unevaluated; the same checks run again on fresh data
         facts.update(components=json.dumps(res.components, sort_keys=True), score="%.4f" % res.score,
                      threshold="%.2f" % res.threshold, source_multiplier="%.2f" % res.multiplier,
                      expiry_at=now + timedelta(hours=ex.expiry_hours))

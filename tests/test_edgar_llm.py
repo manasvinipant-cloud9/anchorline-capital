@@ -103,6 +103,8 @@ def test_end_to_end_filing_becomes_logged_signal_but_no_entry_without_market_dat
     s = src(r, sec_transport())
     assert "accepted=1" in make_news_poll(r.store, r.clock, s)()
     eng = SignalEngine(r.store, r.clock, FakeExtractor(good_reply()), lambda sym: None)
+    make_signal_job(eng)()  # pre-open: first attempt is recorded, then the item waits for the open
+    r.clock.set(et(12, 15, 10, 0))
     for _ in range(3):  # no market context: retried, then given up with a visible reason - never an entry
         make_signal_job(eng)()
     sigs = r.store._q("SELECT decision, reject_reason, url FROM signal")
