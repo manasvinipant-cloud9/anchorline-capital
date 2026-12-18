@@ -358,6 +358,66 @@ svg.chart polygon{animation:fade-in 1.2s ease .4s both}
 ::view-transition-old(root){animation:.18s ease both fade-out}::view-transition-new(root){animation:.28s ease both fade-in}
 @keyframes fade-out{to{opacity:0}}@keyframes fade-in{from{opacity:0}}
 }
+/* ===== EDITORIAL TRADING LAYER: serif display, grain, orange accent, neon candle hero. CSS only (CSP allows no scripts/fonts/data URIs). ===== */
+:root{--accent:#ff4500;--accent-2:#ff7a3d;--up:#2dff9a;--down:#ff4d5e;--serif:"Playfair Display","Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+--bg:#050505;--surface:#0e0e10;--surface-2:#141416;--pos:#2dff9a;--neg:#ff5c6c;--blue:#ff7a3d;--blue-bg:rgba(255,69,0,.13);--focus:#ff7a3d;
+--c1:#ff7a3d;--c2:#2dff9a;--c3:#f6c15a;--c4:#c58bff;--c5:#59c7f2;--c6:#ff5c6c;--c7:#8f9ab2;--glow:0 0 0 1px rgba(255,69,0,.35),0 10px 44px rgba(255,69,0,.16)}
+body{background:radial-gradient(1000px 520px at 12% -10%,rgba(255,69,0,.14),transparent 60%),radial-gradient(900px 480px at 100% 4%,rgba(45,255,154,.07),transparent 55%),#050505;background-attachment:fixed}
+::selection{background:var(--accent);color:#fff}
+a{color:#ff9a6b}
+h1,h2.serif,.hero h1,.kpi .v,.metric .v{font-family:var(--serif)}
+h1{font-weight:500;letter-spacing:-.02em;background:linear-gradient(90deg,#fff,#ffd9c9 70%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.kpi .v{font-weight:500;letter-spacing:-.015em}
+.grain{position:fixed;inset:0;z-index:90;pointer-events:none;opacity:.07;mix-blend-mode:overlay;width:100%;height:100%}
+.top{background:rgba(5,5,5,.7);border-bottom-color:rgba(255,255,255,.07)}
+.brand{font-family:var(--serif);font-size:1.12rem;font-weight:600}
+.brand .mark{background:linear-gradient(135deg,#ff4500,#ff9a3d);color:#140700;box-shadow:0 4px 22px rgba(255,69,0,.5)}
+.nav a[aria-current=page]{border-bottom-color:var(--accent);box-shadow:0 10px 20px -12px rgba(255,69,0,.9)}
+.menu .pop a[aria-current=page]{background:var(--blue-bg);color:#ffc2a6}
+button.btn,.btn,.seg a[aria-current=true],.flow .no{background:linear-gradient(135deg,#ff5a1f,#ff4500);box-shadow:0 6px 24px rgba(255,69,0,.4)}
+a.btn.ghost,.btn.ghost{background:rgba(255,255,255,.05);color:#ffc2a6;box-shadow:none}
+.card,.kpis{background:linear-gradient(160deg,rgba(255,255,255,.04),rgba(255,255,255,.008) 55%),#0c0c0e;border-color:rgba(255,255,255,.08)}
+.card:hover{border-color:rgba(255,69,0,.4)}
+.kpi{background:linear-gradient(160deg,rgba(255,69,0,.06),rgba(255,255,255,.005) 60%),#0c0c0e}
+.ticker{background:rgba(255,69,0,.14);border-color:rgba(255,69,0,.35)}a.ticker:hover{background:rgba(255,69,0,.3)}
+.alert.info{background:rgba(255,69,0,.1);border-color:rgba(255,69,0,.3);color:#ffd2bd}
+svg .ax{font-family:var(--font)}
+/* hero */
+.hero{position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.08);border-radius:28px;padding:clamp(28px,5vw,64px) clamp(20px,4vw,56px) clamp(28px,4vw,48px);margin-bottom:var(--sp5);background:#060606;isolation:isolate}
+.hero .art{position:absolute;inset:0;z-index:-1;width:100%;height:100%;opacity:1}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(5,5,5,0) 45%,rgba(5,5,5,.8) 100%),radial-gradient(55% 90% at 18% 38%,rgba(5,5,5,.78),transparent 72%)}
+.hero .eyebrow{font:600 .72rem/1 var(--mono);letter-spacing:.22em;text-transform:uppercase;color:rgba(255,255,255,.55);display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.hero .eyebrow i{display:inline-block;width:1px;height:12px;background:rgba(255,255,255,.25)}
+.hero h1{font-size:clamp(2.4rem,1.2rem + 5vw,5rem);line-height:1.04;margin:18px 0 8px;font-weight:500;max-width:14ch;-webkit-text-fill-color:transparent;text-shadow:none}
+.hero h1 em{font-style:italic;font-weight:400}
+.hero p.lead{max-width:46ch;color:rgba(255,235,225,.78);font-size:clamp(.95rem,.9rem + .3vw,1.12rem);font-weight:300;line-height:1.6;margin:0 0 26px}
+.hero .big{display:flex;flex-wrap:wrap;gap:10px 34px;align-items:flex-end}
+.hero .big .n{font:500 clamp(2rem,1.4rem + 2.6vw,3.6rem)/1 var(--serif);letter-spacing:-.02em;color:#fff}
+.hero .big .k{display:block;font:600 .68rem/1.4 var(--font);letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.5);margin-bottom:6px}
+.hero .big .d{font-size:.92rem;font-weight:600;margin-top:6px}
+.hero .cap{position:absolute;right:18px;bottom:10px;font:.62rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.28)}
+.glass{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.hero .pill{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;font:600 .72rem/1 var(--font);letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.85);text-decoration:none;margin-top:22px}
+.hero .pill:hover{background:rgba(255,69,0,.18);border-color:rgba(255,69,0,.5)}
+.hero .candle-up{fill:var(--up);stroke:var(--up)}.hero .candle-dn{fill:var(--down);stroke:var(--down)}
+.hero .art g.c{filter:drop-shadow(0 0 5px currentColor)}
+.hero .art .gridl{stroke:rgba(255,255,255,.06)}
+.hero .art .trace{fill:none;stroke:var(--up);stroke-width:1.6;opacity:.7;filter:drop-shadow(0 0 6px rgba(45,255,154,.7))}
+@media (prefers-reduced-motion:no-preference){
+@keyframes drift{from{transform:translateX(0)}to{transform:translateX(-4%)}}
+@keyframes flick{0%,100%{opacity:1}50%{opacity:.55}}
+.hero .art{animation:drift 26s ease-in-out infinite alternate;width:108%}
+.hero .art g.c:nth-child(3n){animation:flick 4.2s ease-in-out infinite}.hero .art g.c:nth-child(5n){animation:flick 6.1s ease-in-out .8s infinite}
+.hero .eyebrow,.hero h1,.hero p.lead,.hero .big,.hero .pill{animation:rise .9s cubic-bezier(.22,1,.36,1) both}
+.hero h1{animation-delay:.08s}.hero p.lead{animation-delay:.2s}.hero .big{animation-delay:.32s}.hero .pill{animation-delay:.44s}
+}
+@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){
+@keyframes scrollin{from{opacity:0;transform:translateY(36px) scale(.985)}to{opacity:1;transform:none}}
+.grid>.card,.mt>.card,.mt>.kpis{animation:scrollin linear both;animation-timeline:view();animation-range:entry 0% cover 28%}
+.hero{animation:herofade linear both;animation-timeline:view();animation-range:exit 0% exit 100%}
+@keyframes herofade{to{opacity:.35;transform:translateY(24px)}}
+}}
+@media (max-width:620px){.hero .art{opacity:.5}.hero{border-radius:20px}.hero .cap{display:none}.hero h1{max-width:none}}
 """
 
 PAL = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "var(--c6)", "var(--c7)"]
@@ -624,6 +684,41 @@ def page_head(title: str, lead: str = "", right: str = "") -> str:
     return '<div class="pagehead"><div><h1>%s</h1>%s</div><div>%s</div></div>' % (esc(title), "<p>%s</p>" % esc(lead) if lead else "", right)
 
 
+def candle_art(n: int = 46, w: int = 1200, h: int = 420) -> str:
+    """Decorative candlestick artwork. Deterministic pseudo-random shapes, NOT market data (the page says so)."""
+    s, x, price, out, tr = 7, 0.0, h * 0.58, [], []
+    step = w / n
+    for _ in range(n):
+        s = (s * 1103515245 + 12345) & 0x7FFFFFFF
+        mv = ((s % 1000) / 1000.0 - 0.52) * 46
+        o = price
+        c = max(h * 0.18, min(h * 0.86, price + mv))
+        s = (s * 1103515245 + 12345) & 0x7FFFFFFF
+        hi = max(o, c) + (s % 26) + 4
+        lo = min(o, c) - ((s >> 8) % 26) - 4
+        up = c <= o
+        cls = "candle-up" if up else "candle-dn"
+        cx = x + step / 2
+        bw = step * 0.5
+        out.append('<g class="c" style="color:%s"><line x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f" class="%s" stroke-width="1.4"/><rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" class="%s" rx="1.5"/></g>' % (
+            "var(--up)" if up else "var(--down)", cx, cx, hi, lo, cls, cx - bw / 2, min(o, c), bw, max(2.0, abs(c - o)), cls))
+        tr.append("%.1f,%.1f" % (cx, c))
+        price = c
+        x += step
+    grid = "".join('<line class="gridl" x1="0" x2="%d" y1="%d" y2="%d"/>' % (w, y, y) for y in range(60, h, 70))
+    return ('<svg class="art" viewBox="0 0 %d %d" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">%s%s<polyline class="trace" points="%s"/></svg>' % (
+        w, h, grid, "".join(out), " ".join(tr)))
+
+
+def hero(eyebrow: Sequence[str], title_html: str, lead: str, figures: Sequence[Tuple[str, str, str, str]], link: str = "") -> str:
+    """Editorial hero band. title_html is built by the caller from literals; figures are (label, value, detail, css-class), pre-escaped."""
+    figs = "".join('<div><span class="k">%s</span><span class="n %s">%s</span><div class="d %s">%s</div></div>' % (a, "", b, d, c) for a, b, c, d in figures)
+    eb = "<i></i>".join("<span>%s</span>" % esc(e) for e in eyebrow)
+    return ('<section class="hero" aria-label="Summary">%s<div class="eyebrow">%s</div><h1>%s</h1><p class="lead">%s</p><div class="big">%s</div>%s'
+            '<span class="cap">Decorative artwork, not market data</span></section>') % (
+        candle_art(), eb, title_html, esc(lead), figs, link)
+
+
 # ---- new chart + component code (spliced into ui_kit.py) ----------------------------------------------------------
 _UID = [0]
 
@@ -833,6 +928,7 @@ def shell(title: str, body: str, nav: Sequence[Tuple[str, str, str]], active: st
     out = '<form method="post" action="/logout" style="margin:0"><button type="submit">Sign out</button></form>' if signout else ""
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             '<meta name="color-scheme" content="light"><title>%s – Anchorline Capital</title><style>%s</style></head><body>'
+            '<svg class="grain" aria-hidden="true" focusable="false"><filter id="gn"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" stitchTiles="stitch"/></filter><rect width="100%%" height="100%%" filter="url(#gn)"/></svg>'
             '<a class="skip" href="#main">Skip to content</a>'
             '<header class="top"><div class="bar"><a class="brand" href="/"><span class="mark" aria-hidden="true">⚓</span><span>Anchorline Capital<small>Paper-trading pilot</small></span></a>%s'
             '<nav class="nav" aria-label="Sections">%s%s</nav>'

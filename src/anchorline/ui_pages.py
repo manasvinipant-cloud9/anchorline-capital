@@ -17,7 +17,7 @@ from .policy import Policy
 from .sessions import SessionState, pilot_sessions
 from .store import Store
 from .ui_kit import (
-    D, PAL_HEX, dn, nw, alert, ago, chart_card, chip, cls_for, columns, data_table, deadline_timeline, decision_badge, donut, empty_state, error_state,
+    hero, D, PAL_HEX, dn, nw, alert, ago, chart_card, chip, cls_for, columns, data_table, deadline_timeline, decision_badge, donut, empty_state, error_state,
     esc, freshness_indicator, fts, funnel_chart, gauge, hbars, kpi_strip, legend, line_chart, meter, metric_card, money, page_head, pct, pct_plain, qty, safe_link,
     seg_links, shell, smoney, sort_items, sparkline, stacked_bar, status_badge, timeline_dots)
 
@@ -271,7 +271,15 @@ def overview_karthik(x: Ctx) -> str:
     latest = sorted(repo.all_events(), key=lambda e: e["first_seen_at"], reverse=True)[:5]
     cands = sorted(repo.signals(), key=lambda s: s["created_at"], reverse=True)[:4]
     filled = ud.pipeline(x.store)["filled_trades"]
-    head = page_head("Overview", "Where the system stands right now: money, decisions, risk and reliability.")
+    p, rk = x.port, x.rk
+    today = (p["equity"] - rk["day_start"]) if (p["equity"] is not None and rk["day_start"] is not None) else None
+    head = hero(("Anchorline Capital", "Paper-trading pilot", "Long-only US equities"),
+                "Quiet capital, <em>loud evidence.</em>",
+                "Every candidate carries a written reason, a verbatim quote and a counter-thesis. Pretend money, real discipline.",
+                (("Portfolio equity", esc(money(p["equity"])), esc("Started at $100,000.00"), ""),
+                 ("Today", esc(smoney(today)) if today is not None else "n/a", esc("%sso far today" % _arrow(today)) if today is not None else "No reading yet today", cls_for(today) if today is not None else ""),
+                 ("Open positions", esc(p["n_open"]), esc("Nothing is held" if not p["n_open"] else "Currently held"), "")),
+                '<a class="pill glass" href="/news">Open News Intelligence &rarr;</a>')
     top = '<div class="grid g-main mt">%s%s</div>' % (equity_card(x), positions_mini(x) + '<div class="mt">%s</div>' % attention_card(x))
     mid = '<div class="grid g-side mt">%s%s</div>' % (funnel_card(x), '<div>%s<div class="mt">%s</div></div>' % (allocation_card(x), risk_snapshot_card(x)))
     two = '<div class="grid g-2 mt">%s%s</div>' % (
