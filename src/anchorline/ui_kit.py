@@ -436,6 +436,39 @@ svg .ax{font-family:var(--font)}
 .strip .chip::before{width:6px;height:6px}
 }
 @media (max-width:420px){.brand small{display:none}.acct button{padding:5px 11px;font-size:.8rem}}
+/* ===== DEPTH LAYER: 5D-style numbers (extruded, tilting, glowing) + digit rain and rising gold line in the hero. CSS only. ===== */
+.kpi .v,.hero .big .n,.metric .v{display:inline-block;color:#fff;transform-origin:50% 60%;-webkit-text-fill-color:currentColor;background:none;
+text-shadow:0 1px 0 #cfd0d8,0 2px 0 #b5b6c0,0 3px 0 #9b9ca8,0 4px 0 #81828f,0 5px 0 #676874,0 6px 0 #4d4e59,0 7px 6px rgba(0,0,0,.55),0 14px 22px rgba(0,0,0,.45),0 0 26px rgba(255,255,255,.12)}
+.kpi .v.pos,.hero .n.pos,.metric .v.pos{color:#c9ffe3;text-shadow:0 1px 0 #66f2b0,0 2px 0 #2fd486,0 3px 0 #22b36f,0 4px 0 #18925a,0 5px 0 #106f44,0 6px 0 #0a4f31,0 7px 6px rgba(0,0,0,.55),0 14px 24px rgba(0,0,0,.45),0 0 30px rgba(45,255,154,.38)}
+.kpi .v.neg,.hero .n.neg,.metric .v.neg{color:#ffd3d8;text-shadow:0 1px 0 #ff8b97,0 2px 0 #ee5566,0 3px 0 #cc3a4a,0 4px 0 #a82c3a,0 5px 0 #801f2b,0 6px 0 #5a141d,0 7px 6px rgba(0,0,0,.55),0 14px 24px rgba(0,0,0,.45),0 0 30px rgba(255,77,94,.38)}
+.kpi,.hero .big>div{perspective:700px}
+.kpi .v,.hero .big .n{transform:rotateX(14deg) rotateY(-8deg);transition:transform .45s cubic-bezier(.2,.7,.2,1),text-shadow .45s}
+.kpi:hover .v,.hero .big>div:hover .n{transform:rotateX(4deg) rotateY(0deg) translateZ(14px) scale(1.04)}
+.hero .big .n{font-size:clamp(2.2rem,1.5rem + 3vw,4.2rem)}
+.hero .rains{position:absolute;inset:0;z-index:-1;overflow:hidden;perspective:500px;pointer-events:none}
+.rain{position:absolute;inset:-40% 0 -40% 0}
+.rain span{position:absolute;top:0;font:600 1rem/1.9 var(--mono);color:#35e6a0;white-space:nowrap;text-align:center;transform:translateX(-50%)}
+.rain.far span{font-size:.62rem;opacity:.16;filter:blur(1.2px)}
+.rain.mid span{font-size:.86rem;opacity:.26;filter:blur(.4px)}
+.rain.near span{font-size:1.5rem;opacity:.34;filter:blur(2px);color:#ff8a4a}
+.hero .arrow{position:absolute;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 0 10px rgba(255,138,42,.9)) drop-shadow(0 0 28px rgba(255,69,0,.55))}
+.arrow .rise{fill:none;stroke:url(#gold);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:0}
+.arrow .tip{fill:#ffe29a}
+@media (prefers-reduced-motion:no-preference){
+@keyframes fall{from{transform:translate(-50%,-30%)}to{transform:translate(-50%,30%)}}
+@keyframes drawarrow{0%{stroke-dashoffset:1;opacity:1}62%{stroke-dashoffset:0;opacity:1}88%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes tipin{0%,58%{opacity:0;transform:translate(-30px,28px)}66%{opacity:1;transform:none}88%{opacity:1}100%{opacity:0}}
+@keyframes bob{0%,100%{transform:rotateX(14deg) rotateY(-8deg) translateY(0)}50%{transform:rotateX(10deg) rotateY(-3deg) translateY(-3px)}}
+.rain span{animation-name:fall;animation-timing-function:linear;animation-iteration-count:infinite}
+.rain.near span{animation-direction:alternate}
+.arrow .rise{animation:drawarrow 7s cubic-bezier(.5,0,.2,1) infinite}
+.arrow .tip{animation:tipin 7s ease-out infinite}
+.kpi .v,.hero .big .n{animation:bob 6s ease-in-out infinite}
+.kpi:hover .v,.hero .big>div:hover .n{animation:none}
+.kpi:nth-child(2n) .v{animation-delay:-1.5s}.kpi:nth-child(3n) .v{animation-delay:-3s}
+}
+@media (prefers-reduced-motion:reduce){.arrow .rise{stroke-dashoffset:0}.kpi .v,.hero .big .n{transform:rotateX(10deg) rotateY(-5deg)}}
+@media (max-width:620px){.rain.near{display:none}.hero .arrow{opacity:.7}.kpi .v{text-shadow:0 1px 0 #b5b6c0,0 2px 0 #81828f,0 3px 0 #4d4e59,0 5px 8px rgba(0,0,0,.5)}.kpi .v.pos{text-shadow:0 1px 0 #2fd486,0 2px 0 #18925a,0 3px 0 #0a4f31,0 5px 8px rgba(0,0,0,.5),0 0 18px rgba(45,255,154,.3)}.kpi .v.neg{text-shadow:0 1px 0 #ee5566,0 2px 0 #a82c3a,0 3px 0 #5a141d,0 5px 8px rgba(0,0,0,.5),0 0 18px rgba(255,77,94,.3)}}
 """
 
 PAL = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "var(--c6)", "var(--c7)"]
@@ -728,13 +761,38 @@ def candle_art(n: int = 46, w: int = 1200, h: int = 420) -> str:
         w, h, grid, "".join(out), " ".join(tr)))
 
 
+def digit_rain() -> str:
+    """Decorative drifting digits in three depth layers (far/mid/near). Pure pseudo-random filler, NOT market data."""
+    s, layers = 11, []
+    for depth, cols, n in (("far", 14, 9), ("mid", 9, 8), ("near", 5, 7)):
+        out = []
+        for c in range(cols):
+            col = []
+            for _ in range(n):
+                s = (s * 1103515245 + 12345) & 0x7FFFFFFF
+                col.append(str(s % 10000 if s % 3 else s % 100))
+            out.append('<span style="left:%.1f%%;animation-delay:-%ds;animation-duration:%ds">%s</span>' % (
+                (c + 0.5) * 100.0 / cols, s % 40, 26 + (s % 18) + {"far": 22, "mid": 8, "near": 0}[depth], "<br>".join(col)))
+        layers.append('<div class="rain %s">%s</div>' % (depth, "".join(out)))
+    return '<div class="rains" aria-hidden="true">%s</div>' % "".join(layers)
+
+
+def rise_arrow() -> str:
+    """Decorative glowing rising line with an arrowhead (draws itself on a loop). Not data."""
+    return ('<svg class="arrow" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">'
+            '<defs><linearGradient id="gold" x1="0" x2="1" y1="1" y2="0"><stop offset="0" stop-color="#ff4500" stop-opacity="0"/>'
+            '<stop offset=".55" stop-color="#ff8a2a"/><stop offset="1" stop-color="#ffe29a"/></linearGradient></defs>'
+            '<polyline class="rise" points="40,380 170,330 250,352 380,262 470,292 610,190 700,214 840,112 930,138 1090,36" pathLength="1"/>'
+            '<polygon class="tip" points="1090,36 1052,48 1072,72"/></svg>')
+
+
 def hero(eyebrow: Sequence[str], title_html: str, lead: str, figures: Sequence[Tuple[str, str, str, str]], link: str = "") -> str:
     """Editorial hero band. title_html is built by the caller from literals; figures are (label, value, detail, css-class), pre-escaped."""
-    figs = "".join('<div><span class="k">%s</span><span class="n %s">%s</span><div class="d %s">%s</div></div>' % (a, "", b, d, c) for a, b, c, d in figures)
+    figs = "".join('<div><span class="k">%s</span><span class="n d3 %s">%s</span><div class="d %s">%s</div></div>' % (a, d, b, d, c) for a, b, c, d in figures)
     eb = "<i></i>".join("<span>%s</span>" % esc(e) for e in eyebrow)
     return ('<section class="hero" aria-label="Summary">%s<div class="eyebrow">%s</div><h1>%s</h1><p class="lead">%s</p><div class="big">%s</div>%s'
             '<span class="cap">Decorative artwork, not market data</span></section>') % (
-        candle_art(), eb, title_html, esc(lead), figs, link)
+        digit_rain() + candle_art() + rise_arrow(), eb, title_html, esc(lead), figs, link)
 
 
 # ---- new chart + component code (spliced into ui_kit.py) ----------------------------------------------------------
